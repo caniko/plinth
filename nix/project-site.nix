@@ -86,6 +86,7 @@ in rec {
     domain,
     configPath,
     staticPaths ? [],
+    widgets ? {},
     docsPackage ? null,
     sourceUrl ? null,
     demoUrl ? null,
@@ -115,6 +116,7 @@ in rec {
         domain
         configPath
         staticPaths
+        widgets
         docsPackage
         sourceUrl
         demoUrl
@@ -145,6 +147,7 @@ in rec {
           id = definition.id or name;
           url = canonicalUrl definition;
           staticPaths = definition.staticPaths or [];
+          widgets = definition.widgets or {};
           docsPackage = definition.docsPackage or null;
           sourceUrl = definition.sourceUrl or null;
           demoUrl = definition.demoUrl or null;
@@ -235,6 +238,7 @@ in rec {
     domain,
     configPath ? "website/plinth-project.toml",
     staticPaths ? [],
+    widgets ? {},
     docsPackage ? null,
     footerLinks ? [],
     version ? "0.1.0",
@@ -252,6 +256,22 @@ in rec {
         value = path.source;
       })
       normalizedStatic);
+    widgetNames = builtins.attrNames widgets;
+    widgetAttrs = lib.listToAttrs (lib.imap0 (index: name: {
+        name = "widget_${toString index}";
+        value = widgets.${name};
+      })
+      widgetNames);
+    copyWidgets = lib.concatStringsSep "\n" (lib.imap0 (index: name: let
+      dest = "source/website/widgets/${name}";
+    in
+      if builtins.match "[A-Za-z0-9_-]+" name == null
+      then throw "Invalid Plinth widget name: ${name}"
+      else ''
+        mkdir -p source/website/widgets
+        ln -sT "$widget_${toString index}" ${shellQuote dest}
+      '')
+    widgetNames);
   in
     assert generatorPackage != null;
       pkgs.stdenvNoCC.mkDerivation ({
@@ -271,6 +291,7 @@ in rec {
               PLINTH_PROJECT_FOOTER_LINKS
             ''}
             ${copyStaticCommands normalizedStatic}
+            ${copyWidgets}
             ${lib.optionalString (brokerCss != null) ''
               if [ -d "$brokerCss" ]; then
                 cp -L --no-preserve=mode "$brokerCss/theme.css" source/website/broker-theme.css
@@ -299,6 +320,7 @@ in rec {
           '';
         }
         // staticAttrs
+        // widgetAttrs
         // lib.optionalAttrs (brokerCss != null) {inherit brokerCss;});
 
   mkCompanySite = args:
@@ -314,6 +336,7 @@ in rec {
       mkProjectSite {
         inherit (def) pname domain configPath;
         staticPaths = def.staticPaths or [];
+        widgets = def.widgets or {};
         docsPackage = def.docsPackage or null;
         footerLinks =
           (def.footerLinks or [])

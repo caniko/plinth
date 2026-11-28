@@ -4,16 +4,14 @@ use crate::{Page, ProjectSite, ProjectTheme, RenderOptions, render_static};
 fn scalable_text_does_not_change_other_pages() {
     let mut site = ProjectSite::new("Example", "Example").page(Page::new("index", "Home"));
     let options = RenderOptions::new("unused");
-    let html = super::render_page(&site, &site.pages[0], &options);
+    let html = render_page(&site, &site.pages[0], &options);
     let css = super::stylesheet(&site);
     let mut enabled = Page::new("readable", "Readable");
     enabled.scalable_text = true;
     site.pages.push(enabled);
-    assert_eq!(super::render_page(&site, &site.pages[0], &options), html);
+    assert_eq!(render_page(&site, &site.pages[0], &options), html);
     assert!(super::stylesheet(&site).starts_with(&css));
-    assert!(
-        super::render_page(&site, &site.pages[1], &options).contains("class=\"scalable-text\"")
-    );
+    assert!(render_page(&site, &site.pages[1], &options).contains("class=\"scalable-text\""));
 }
 
 #[cfg(feature = "brick-company")]
@@ -23,10 +21,10 @@ fn scalable_text_does_not_change_company_output() {
         .join("../../website/company-examples/north.toml");
     let mut site = crate::load_project_site(config).unwrap();
     let options = RenderOptions::new("unused");
-    let html = super::render_page(&site, &site.pages[0], &options);
+    let html = render_page(&site, &site.pages[0], &options);
     let css = super::stylesheet(&site);
     site.pages[0].scalable_text = true;
-    assert_eq!(super::render_page(&site, &site.pages[0], &options), html);
+    assert_eq!(render_page(&site, &site.pages[0], &options), html);
     assert_eq!(super::stylesheet(&site), css);
 }
 
@@ -1073,4 +1071,13 @@ for (const [label, ...args] of [
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+fn render_page(site: &ProjectSite, page: &Page, options: &RenderOptions) -> String {
+    super::render_page(
+        site,
+        page,
+        options,
+        #[cfg(feature = "brick-widget")]
+        |_| None,
+    )
 }

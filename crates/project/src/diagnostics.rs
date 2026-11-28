@@ -28,7 +28,6 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    #[cfg(any(feature = "brick-install", feature = "brick-company"))]
     pub(crate) fn error(code: &'static str, message: impl Into<String>) -> Self {
         Self {
             severity: Severity::Error,
@@ -62,12 +61,37 @@ impl DiagnosticReport {
     }
 }
 
-/// Runs all built-in validation rules against a [`ProjectSite`] and returns
-/// the collected diagnostics.  Currently checks install-brick
-/// configuration when the feature is enabled.
+/// Runs all built-in validation rules against a [`ProjectSite`].
 pub fn validate_site(site: &ProjectSite) -> DiagnosticReport {
-    #[allow(unused_mut)]
+    check_site(site).report
+}
+
+pub(crate) struct CheckedSite {
+    pub report: DiagnosticReport,
+    #[cfg(feature = "brick-widget")]
+    pub widgets: std::collections::BTreeMap<(usize, usize), crate::bricks::widget::Bundle>,
+}
+
+pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
     let mut report = DiagnosticReport::default();
+
+    for page in &site.pages {
+        if unsafe_output_path(&page.slug) {
+            report.diagnostics.push(Diagnostic::error(
+                "project.page.slug",
+                format!("Expected a relative page slug without parent traversal or control characters: {:?}", page.slug),
+            ));
+        }
+    }
+    for asset in &site.assets {
+        let target = asset.target.trim_start_matches('/');
+        if unsafe_output_path(target) || output_components(target).next().is_none() {
+            report.diagnostics.push(Diagnostic::error(
+                "project.asset.target",
+                format!("Unsafe asset output target: {:?}", asset.target),
+            ));
+        }
+    }
 
     #[cfg(feature = "brick-company")]
     crate::company::validate(site, &mut report);
@@ -75,17 +99,162 @@ pub fn validate_site(site: &ProjectSite) -> DiagnosticReport {
     #[cfg(feature = "brick-blog")]
     crate::bricks::blog::validate(site, &mut report);
 
+    #[cfg(feature = "brick-install")]
     for page in &site.pages {
-        #[allow(unused_variables)]
         for section in &page.sections {
-            #[cfg(feature = "brick-install")]
+            #[allow(irrefutable_let_patterns)]
             if let ProjectSection::Install(install) = section {
                 crate::bricks::install::validate_install_section(install, &mut report);
             }
         }
     }
 
-    report
+    #[cfg(feature = "brick-widget")]
+    let widgets = check_widgets(site, &mut report);
+    #[cfg(feature = "brick-nexus-highlights")]
+    for page in &site.pages {
+        for section in &page.sections {
+            #[allow(irrefutable_let_patterns)]
+            if let crate::ProjectSection::NexusHighlights(section) = section {
+                report.diagnostics.extend(section.validate().map(|message| {
+                    Diagnostic::error(
+                        "nexus_highlights.config",
+                        format!("{} on {}: {message}", section.id, page.slug),
+                    )
+                }));
+            }
+        }
+    }
+    #[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
+    {
+        #[cfg(feature = "brick-company")]
+        let is_company = site.company.is_some();
+        #[cfg(not(feature = "brick-company"))]
+        let is_company = false;
+        if !is_company {
+            validate_project_sections(site, &mut report);
+        }
+    }
+    CheckedSite {
+        report,
+        #[cfg(feature = "brick-widget")]
+        widgets,
+    }
+}
+
+#[cfg(feature = "brick-widget")]
+fn check_widgets(
+    site: &ProjectSite,
+    report: &mut DiagnosticReport,
+) -> std::collections::BTreeMap<(usize, usize), crate::bricks::widget::Bundle> {
+    use crate::{ProjectSection, bricks::widget::Bundle};
+
+    let mut bundles = std::collections::BTreeMap::new();
+    for (page_index, page) in site.pages.iter().enumerate() {
+        for (section_index, section) in page.sections.iter().enumerate() {
+            #[allow(irrefutable_let_patterns)]
+            if let ProjectSection::Widget(widget) = section {
+                let mut error = |code, message| {
+                    report.diagnostics.push(Diagnostic::error(
+                        code,
+                        format!("Widget {} on {}: {message}", widget.id, page.slug),
+                    ));
+                };
+                for message in widget.validate_presentation() {
+                    error("widget.config", message.to_owned());
+                }
+                match Bundle::load(widget) {
+                    Ok(bundle) => {
+                        bundles.insert((page_index, section_index), bundle);
+                    }
+                    Err(cause) => error("widget.bundle", format!("{cause:#}")),
+                }
+            }
+        }
+    }
+    bundles
+}
+
+#[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
+fn validate_project_sections(site: &ProjectSite, report: &mut DiagnosticReport) {
+    for page in &site.pages {
+        let mut ids = std::collections::HashSet::from(RESERVED_IDS);
+        let section_ids = |interactive| {
+            page.sections
+                .iter()
+                .filter(move |section| section.is_interactive() == interactive)
+                .filter_map(crate::ProjectSection::id)
+        };
+        ids.extend(section_ids(false));
+        for id in section_ids(true) {
+            if !identifier(id) || !ids.insert(id) {
+                report.diagnostics.push(Diagnostic::error(
+                    "project.section.id",
+                    format!("Invalid or duplicate page ID on {}: {id}", page.slug),
+                ));
+            }
+        }
+    }
+    let pages: Vec<_> = site.pages.iter().map(|page| page.output_path()).collect();
+    for path in site.section_output_paths() {
+        for target in site
+            .assets
+            .iter()
+            .map(|asset| asset.target.as_str())
+            .chain(pages.iter().map(String::as_str))
+        {
+            if output_paths_overlap(&path, target) {
+                report.diagnostics.push(Diagnostic::error(
+                    "project.output.collision",
+                    format!("Colliding generated section output: {path} and {target}"),
+                ));
+            }
+        }
+    }
+}
+
+fn output_components(path: &str) -> impl Iterator<Item = &str> {
+    path.split(['/', '\\'])
+        .filter(|part| !part.is_empty() && *part != ".")
+}
+
+fn unsafe_output_path(path: &str) -> bool {
+    path.starts_with('/')
+        || path.contains('\\')
+        || matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+        || path.chars().any(char::is_control)
+        || output_components(path).any(|part| part == "..")
+}
+
+#[cfg(any(
+    feature = "brick-company",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
+))]
+pub(crate) const RESERVED_IDS: [&str; 2] = ["main-content", "company-navigation"];
+
+#[cfg(any(
+    feature = "brick-company",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
+))]
+pub(crate) fn identifier(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+#[cfg(any(
+    feature = "brick-company",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
+))]
+pub(crate) fn output_paths_overlap(path: &str, other: &str) -> bool {
+    // Either path can be a prefix; zip stops at the end of the shorter one.
+    output_components(path)
+        .zip(output_components(other))
+        .all(|(left, right)| left == right)
 }
 
 /// Produces a UX-focused report on the install section of a site, if one

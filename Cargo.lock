@@ -5606,14 +5606,17 @@ dependencies = [
  "gray_matter",
  "notify",
  "open",
+ "percent-encoding",
  "plinth-person",
  "pulldown-cmark",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tartan-ui-assets",
  "tempfile",
  "thiserror 2.0.18",
  "toml 0.9.12+spec-1.1.0",
+ "url",
 ]
 
 [[package]]

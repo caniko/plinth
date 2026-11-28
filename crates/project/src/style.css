@@ -1571,3 +1571,95 @@
     .pp-minimal .workflow-step :is(.workflow-index, h3, p) { grid-column: 1; grid-row: auto; }
   }
 }
+@layer components {
+  :root {
+    --pp-default-paper: #0d1117;
+    --pp-default-surface: #161b22;
+    --pp-default-ink: #e6edf3;
+    --pp-default-ink-soft: #8b949e;
+    --pp-default-line: #30363d;
+    --pp-default-accent: #58a6ff;
+    --pp-default-accent-soft: #58a6ff;
+    --pp-default-secondary: #3fb950;
+  }
+  :root[data-theme="light"], :root:not([data-theme])[data-color-scheme="light"] {
+    --pp-default-paper: #f7f6f2;
+    --pp-default-surface: #eeede6;
+    --pp-default-ink: #262a25;
+    --pp-default-ink-soft: #62685d;
+    --pp-default-line: #d9dcd2;
+    --pp-default-accent: #3f5e45;
+    --pp-default-accent-soft: #e3e8dd;
+    --pp-default-secondary: #314a36;
+  }
+  :is(.pp-widget-section, .pp-nexus-section) {
+    max-width: var(--pp-max-width, 72rem);
+    margin-inline: auto;
+    padding: clamp(2rem, 6vw, 4rem) clamp(1rem, 4vw, 2rem);
+    scroll-margin-top: 1.5rem;
+  }
+  :is(.pp-widget-section, .pp-nexus-section) .section-heading { margin-bottom: 1.5rem; }
+  :is(.pp-widget, .pp-nexus-highlights) {
+    min-width: 0;
+    background: var(--pp-surface, var(--pp-paper, var(--pp-default-surface)));
+    color: var(--pp-ink, var(--pp-default-ink));
+    border: 1px solid var(--pp-line, var(--pp-default-line));
+    border-radius: var(--pp-radius, .5rem);
+    overflow-wrap: anywhere;
+  }
+  :is(.pp-widget, .pp-nexus-highlights) [hidden] { display: none; }
+  .pp-widget { display: grid; position: relative; }
+  .pp-widget-fallback { display: grid; align-content: center; gap: 1rem; padding: clamp(.75rem, 3vw, 1.5rem); }
+  .pp-widget-fallback picture img { display: block; width: 100%; height: auto; border-radius: var(--pp-radius, .5rem); }
+  .pp-widget-launch {
+    justify-self: start;
+    min-height: 44px;
+    padding: .5rem 1rem;
+    border: 1px solid var(--pp-accent, var(--pp-default-accent));
+    border-radius: var(--pp-radius, .5rem);
+    background: var(--pp-accent-soft, var(--pp-surface,
+      color-mix(in srgb, var(--pp-default-accent-soft) 14%, var(--pp-default-surface))));
+    color: var(--pp-ink, var(--pp-default-ink));
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .pp-widget-launch:focus-visible { outline: 2px solid var(--pp-accent, var(--pp-default-accent)); outline-offset: 3px; }
+  .pp-widget-launch:disabled { cursor: wait; }
+  .pp-widget-stage { min-width: 0; }
+  .pp-widget.pp-widget-mounting > .pp-widget-stage[hidden] {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+  }
+  :is(.pp-widget-caption, .pp-widget-status, .pp-nexus-verified) { color: var(--pp-ink-soft, var(--pp-default-ink-soft)); font-size: .875rem; }
+  .pp-widget-caption { margin-top: .75rem; }
+  .pp-nexus-highlights {
+    min-block-size: 20rem;
+    block-size: clamp(20rem, 42vw, 30rem);
+    overflow: auto;
+    padding: clamp(1rem, 3vw, 1.75rem);
+  }
+  .pp-nexus-pending { color: var(--pp-ink-soft, var(--pp-default-ink-soft)); }
+  :is(.pp-nexus-metrics, .pp-nexus-recent) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .75rem;
+    padding: 0;
+    margin: 0;
+  }
+  .pp-nexus-metrics + .pp-nexus-recent { margin-top: 1rem; }
+  :is(.pp-nexus-metric, .pp-nexus-card) {
+    padding: .875rem;
+    background: var(--pp-paper, var(--pp-default-paper));
+    border: 1px solid var(--pp-line, var(--pp-default-line));
+    border-radius: var(--pp-radius, .5rem);
+  }
+  .pp-nexus-metric dt { color: var(--pp-ink-soft, var(--pp-default-ink-soft)); font-size: .875rem; }
+  .pp-nexus-metric dd { margin: 0; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  :is(.pp-nexus-recent, .pp-nexus-tags) { list-style: none; }
+  .pp-nexus-track { color: var(--pp-ink-soft, var(--pp-default-ink-soft)); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; }
+  .pp-nexus-tags { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 0; padding: 0; font-size: .75rem; }
+  .pp-nexus-tags li { padding: .125rem .4rem; border: 1px solid var(--pp-line, var(--pp-default-line)); border-radius: var(--pp-radius, .5rem); }
+}

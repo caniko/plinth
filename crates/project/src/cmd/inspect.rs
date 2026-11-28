@@ -143,6 +143,10 @@ fn section_name(section: &ProjectSection) -> &'static str {
         ProjectSection::ScreenshotGrid(_) => "screenshot_grid",
         #[cfg(feature = "brick-capability-matrix")]
         ProjectSection::CapabilityMatrix(_) => "capability_matrix",
+        #[cfg(feature = "brick-widget")]
+        ProjectSection::Widget(_) => "widget",
+        #[cfg(feature = "brick-nexus-highlights")]
+        ProjectSection::NexusHighlights(_) => "nexus_highlights",
         #[cfg(feature = "brick-comparison")]
         ProjectSection::Comparison(_) => "comparison",
         #[cfg(feature = "brick-content")]

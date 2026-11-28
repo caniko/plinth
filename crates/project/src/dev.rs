@@ -372,19 +372,23 @@ fn write_response(
 }
 
 fn resolve_static_path(root: &Path, request_path: &str) -> PathBuf {
-    let clean = request_path
-        .split('?')
-        .next()
-        .unwrap_or("/")
-        .trim_start_matches('/');
+    let raw_path = request_path.split('?').next().unwrap_or("/");
+    let Ok(clean) =
+        percent_encoding::percent_decode_str(raw_path.trim_start_matches('/')).decode_utf8()
+    else {
+        return root.join("__invalid__");
+    };
     if clean.is_empty() {
         return root.join("index.html");
     }
-    if clean.contains("..") {
+    if clean.starts_with('/')
+        || clean.contains(['\\', '\0'])
+        || clean.split('/').any(|part| part == "..")
+    {
         return root.join("__invalid__");
     }
-    let path = root.join(clean);
-    if request_path.ends_with('/') {
+    let path = root.join(clean.as_ref());
+    if raw_path.ends_with('/') {
         path.join("index.html")
     } else {
         path
@@ -394,7 +398,9 @@ fn resolve_static_path(root: &Path, request_path: &str) -> PathBuf {
 fn content_type(path: &Path) -> &'static str {
     match path.extension().and_then(|extension| extension.to_str()) {
         Some("css") => "text/css; charset=utf-8",
-        Some("js") => "text/javascript; charset=utf-8",
+        Some("js" | "mjs") => "text/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
+        Some("json") => "application/json",
         Some("woff2") => "font/woff2",
         Some("jpg" | "jpeg") => "image/jpeg",
         Some("html") => "text/html; charset=utf-8",
@@ -410,7 +416,7 @@ mod tests {
     use std::io::{Read as _, Write as _};
     use std::net::TcpStream;
 
-    use super::{StaticServer, resolve_static_path};
+    use super::{StaticServer, content_type, resolve_static_path};
 
     #[test]
     fn resolves_static_paths_without_traversal() {
@@ -423,6 +429,14 @@ mod tests {
         assert_eq!(
             resolve_static_path(root, "/../secret"),
             root.join("__invalid__")
+        );
+        assert_eq!(
+            resolve_static_path(root, "/assets/%2E%2E/secret"),
+            root.join("__invalid__")
+        );
+        assert_eq!(
+            resolve_static_path(root, "/assets/with%20space.json?version=1"),
+            root.join("assets/with space.json")
         );
     }
 
@@ -451,5 +465,29 @@ mod tests {
             .read_to_string(&mut response)
             .unwrap_or_else(|error| panic!("request {path} failed: {error}"));
         response
+    }
+
+    #[test]
+    fn serves_widget_and_snapshot_mime_types_over_tcp() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = StaticServer::start(dir.path().to_path_buf(), "127.0.0.1", 0).unwrap();
+        for (filename, mime) in [
+            ("widget_bg.wasm", "application/wasm"),
+            ("loader.mjs", "text/javascript; charset=utf-8"),
+            ("index.js", "text/javascript; charset=utf-8"),
+            ("with space.json", "application/json"),
+            ("poster.svg", "image/svg+xml"),
+        ] {
+            let path = dir.path().join(filename);
+            std::fs::write(&path, "fixture").unwrap();
+            assert_eq!(content_type(&path), mime);
+            let url = format!("/{}", filename.replace(' ', "%20"));
+            let response = request(server.port(), &url);
+            assert!(
+                response.contains(&format!("Content-Type: {mime}\r\n")),
+                "{response}"
+            );
+            assert!(response.ends_with("\r\n\r\nfixture"), "{response}");
+        }
     }
 }

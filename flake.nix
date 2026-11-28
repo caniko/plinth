@@ -882,7 +882,7 @@
           // {
             inherit cargoArtifacts;
             pname = "plinth-company";
-            cargoExtraArgs = "--locked --package plinth-project --bin plinth-company --no-default-features --features brick-company,brick-hero,brick-feature-grid,brick-content,brick-workflow-steps,brick-trust-panel,brick-screenshot-grid,brick-blog";
+            cargoExtraArgs = "--locked --package plinth-project --bin plinth-company --no-default-features --features brick-company,brick-hero,brick-feature-grid,brick-content,brick-workflow-steps,brick-trust-panel,brick-screenshot-grid,brick-blog,brick-widget,brick-nexus-highlights";
             doCheck = false;
           });
 

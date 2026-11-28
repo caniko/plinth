@@ -47,6 +47,97 @@ name = "Example partner"
 relationship = "partner"
 "##;
 
+#[cfg(all(
+    feature = "brick-hero",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
+))]
+#[test]
+fn company_binary_builds_and_checks_interactive_sections() {
+    use std::{fs, process::Command};
+
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("company.toml");
+    let bundle = dir.path().join("widgets/demo");
+    let out = dir.path().join("public");
+    fs::create_dir_all(&bundle).unwrap();
+    fs::write(bundle.join("index.js"), "export function mount() {}").unwrap();
+    let raw = format!(
+        r#"{COMPANY}
+[[pages.sections]]
+type = "widget"
+id = "demo"
+bundle_dir = "widgets/demo"
+fallback_html = "<p>Widget fallback</p>"
+[[pages.sections]]
+type = "nexus_highlights"
+endpoint = "/api/public/v1/highlights"
+[[pages]]
+slug = "about"
+title = "About"
+"#
+    );
+    fs::write(&config, &raw).unwrap();
+    let cli = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_plinth-company"))
+            .current_dir(dir.path())
+            .args(args)
+            .args(["--config", "company.toml"])
+            .output()
+            .unwrap()
+    };
+    let build = cli(&["build", "--out", "public"]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let home = fs::read_to_string(out.join("index.html")).unwrap();
+    let about = fs::read_to_string(out.join("about/index.html")).unwrap();
+    assert!(home.contains("Widget fallback"));
+    assert!(home.contains("Live public highlights appear here once published"));
+    for module in ["plinth-widget-loader.mjs", "plinth-nexus-highlights.mjs"] {
+        assert!(out.join("assets").join(module).is_file());
+        assert!(home.contains(&format!(
+            "<script type=\"module\" src=\"/assets/{module}\">"
+        )));
+        assert!(!about.contains(module));
+    }
+    let check = cli(&["check", "--json"]);
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    for collision in [
+        "/assets/plinth-widget-loader.mjs",
+        "/assets/plinth-nexus-highlights.mjs",
+        "/assets/widgets/demo/collision",
+    ] {
+        fs::write(
+            &config,
+            format!(
+                "{raw}\n[[assets]]\nsource = 'widgets/demo/index.js'\ntarget = '{collision}'\n"
+            ),
+        )
+        .unwrap();
+        let check = cli(&["check", "--json"]);
+        assert!(!check.status.success());
+        assert!(String::from_utf8_lossy(&check.stdout).contains("company.output.collision"));
+    }
+    for invalid in [
+        raw.replace("id = \"demo\"", "id = \"mission\""),
+        raw.replace("id = \"demo\"", "id = \"main-content\""),
+        raw.replace("endpoint =", "id = \"team\"\nendpoint ="),
+        raw.replace("endpoint =", "id = \"company-navigation\"\nendpoint ="),
+    ] {
+        fs::write(&config, invalid).unwrap();
+        let check = cli(&["check", "--json"]);
+        assert!(!check.status.success());
+        assert!(String::from_utf8_lossy(&check.stdout).contains("company.section.id"));
+    }
+}
+
 fn load(raw: &str) -> Result<plinth_project::ProjectSite, String> {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("plinth-company.toml");
