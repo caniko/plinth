@@ -5,7 +5,8 @@ use std::path::{Component, Path, PathBuf};
 
 use thiserror::Error;
 
-use crate::{DiagnosticReport, Page, ProjectSection, ProjectSite, ProjectTheme, assert_valid};
+use crate::diagnostics::check_site;
+use crate::{DiagnosticReport, Page, ProjectSection, ProjectSite, ProjectTheme};
 
 mod html;
 #[cfg(test)]
@@ -78,7 +79,10 @@ pub enum RenderError {
 /// (or `index.html` for the home page), copies all static assets, and
 /// generates `style.css` from the site's theme.
 pub fn render_static(site: &ProjectSite, options: &RenderOptions) -> Result<(), RenderError> {
-    assert_valid(site).map_err(RenderError::Diagnostics)?;
+    let checked = check_site(site);
+    if checked.report.has_errors() {
+        return Err(RenderError::Diagnostics(checked.report));
+    }
     validate_output_directory(site, &options.output_dir)?;
     create_clean_dir(&options.output_dir)?;
 
@@ -132,14 +136,32 @@ pub fn render_static(site: &ProjectSite, options: &RenderOptions) -> Result<(), 
         }
     }
 
-    for page in &site.pages {
-        let html = render_page(site, page, options);
-        let page_path = if page.slug == "index" {
-            options.output_dir.join("index.html")
-        } else {
-            options.output_dir.join(&page.slug).join("index.html")
-        };
-        write_file(&page_path, &html)?;
+    for (path, contents) in site.section_assets() {
+        write_file(&options.output_dir.join(path), contents)?;
+    }
+    #[cfg(feature = "brick-widget")]
+    for (&(page, section), bundle) in &checked.widgets {
+        #[allow(irrefutable_let_patterns)]
+        if let ProjectSection::Widget(widget) = &site.pages[page].sections[section] {
+            let base = options
+                .output_dir
+                .join(widget.output_path())
+                .join(&bundle.hash);
+            for (path, bytes) in &bundle.files {
+                write_bytes(&base.join(path), bytes)?;
+            }
+        }
+    }
+    #[cfg_attr(not(feature = "brick-widget"), allow(clippy::unused_enumerate_index))]
+    for (_page_index, page) in site.pages.iter().enumerate() {
+        let html = render_page(
+            site,
+            page,
+            options,
+            #[cfg(feature = "brick-widget")]
+            |index| checked.widgets.get(&(_page_index, index)),
+        );
+        write_file(&options.output_dir.join(page.output_path()), &html)?;
     }
 
     #[cfg(feature = "brick-blog")]
@@ -168,6 +190,24 @@ pub fn validate_output_directory(site: &ProjectSite, output: &Path) -> Result<()
         for input in std::iter::once(target).chain(links) {
             if input.starts_with(&output) {
                 return Err(RenderError::OutputOverlap { output, input });
+            }
+        }
+    }
+    #[cfg(feature = "brick-widget")]
+    for section in site.pages.iter().flat_map(|page| &page.sections) {
+        #[allow(irrefutable_let_patterns)]
+        if let ProjectSection::Widget(widget) = section
+            && !widget.bundle_dir.as_os_str().is_empty()
+        {
+            let (target, links) = path_locations(&widget.bundle_dir)?;
+            if output.starts_with(&target)
+                || target.starts_with(&output)
+                || links.iter().any(|link| link.starts_with(&output))
+            {
+                return Err(RenderError::OutputOverlap {
+                    output,
+                    input: target,
+                });
             }
         }
     }
@@ -255,6 +295,10 @@ fn create_clean_dir(path: &Path) -> Result<(), RenderError> {
 }
 
 fn write_file(path: &Path, contents: &str) -> Result<(), RenderError> {
+    write_bytes(path, contents.as_bytes())
+}
+
+fn write_bytes(path: &Path, contents: &[u8]) -> Result<(), RenderError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|source| RenderError::Io {
             path: parent.to_path_buf(),
@@ -289,7 +333,7 @@ fn site_origin(site: &ProjectSite) -> Option<String> {
 }
 
 fn page_url(site: &ProjectSite, slug: &str) -> String {
-    let path = if slug == "index" {
+    let path = if slug.is_empty() || slug == "index" {
         "/".to_owned()
     } else {
         format!("/{slug}/")
@@ -418,7 +462,12 @@ fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn render_page(site: &ProjectSite, page: &Page, options: &RenderOptions) -> String {
+fn render_page<#[cfg(feature = "brick-widget")] 'a>(
+    site: &ProjectSite,
+    page: &Page,
+    options: &RenderOptions,
+    #[cfg(feature = "brick-widget")] bundle: impl Fn(usize) -> Option<&'a crate::bricks::widget::Bundle>,
+) -> String {
     let mut main = String::new();
     #[cfg(feature = "brick-company")]
     if site.company.is_some()
@@ -433,8 +482,15 @@ fn render_page(site: &ProjectSite, page: &Page, options: &RenderOptions) -> Stri
             escape_text(&page.title)
         ));
     }
-    for section in &page.sections {
-        main.push_str(&render_section(site, page, section));
+    #[cfg_attr(not(feature = "brick-widget"), allow(clippy::unused_enumerate_index))]
+    for (_index, section) in page.sections.iter().enumerate() {
+        main.push_str(&render_section(
+            site,
+            page,
+            section,
+            #[cfg(feature = "brick-widget")]
+            bundle(_index),
+        ));
     }
     render_document(site, page, &main, options)
 }
@@ -459,6 +515,16 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
         .iter()
         .map(|href| format!("<link rel=\"stylesheet\" href=\"{}\">", escape_attr(href)))
         .collect::<String>();
+    let modules = page
+        .sections
+        .iter()
+        .filter_map(ProjectSection::module_asset)
+        .map(|(path, _)| path)
+        .collect::<std::collections::BTreeSet<_>>();
+    let scripts = modules
+        .into_iter()
+        .map(|path| format!("<script type=\"module\" src=\"/{path}\"></script>"))
+        .collect::<String>();
 
     #[cfg(feature = "brick-company")]
     if let Some(company) = &site.company {
@@ -467,6 +533,7 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
         body.push_str(main);
         body.push_str("</main>");
         body.push_str(&render_footer(site, page));
+        body.push_str(&scripts);
         if body.contains("data-copy=") || body.contains("data-lightbox-image=") {
             body.push_str(interaction_script());
         }
@@ -497,6 +564,7 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
     body.push_str(main);
     body.push_str("</main>");
     body.push_str(&render_footer(site, page));
+    body.push_str(&scripts);
     body.push_str(interaction_script());
     if body.contains("data-platforms=") {
         body.push_str(PLATFORM_SCRIPT);
@@ -638,9 +706,22 @@ fn render_footer(site: &ProjectSite, _page: &Page) -> String {
     )
 }
 
-fn render_section(_site: &ProjectSite, _page: &Page, section: &ProjectSection) -> String {
+fn render_section(
+    _site: &ProjectSite,
+    _page: &Page,
+    section: &ProjectSection,
+    #[cfg(feature = "brick-widget")] bundle: Option<&crate::bricks::widget::Bundle>,
+) -> String {
     #[allow(unreachable_patterns)]
     match section {
+        #[cfg(feature = "brick-widget")]
+        ProjectSection::Widget(widget) => {
+            crate::bricks::widget::render(widget, bundle.expect("widget bundle was validated"))
+        }
+        #[cfg(feature = "brick-nexus-highlights")]
+        ProjectSection::NexusHighlights(highlights) => {
+            crate::bricks::nexus_highlights::render(highlights)
+        }
         #[cfg(feature = "brick-company")]
         ProjectSection::Company(section) => crate::company::render::section(_site, section),
         #[cfg(feature = "brick-hero")]

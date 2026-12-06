@@ -228,6 +228,14 @@ impl Page {
         self.sections.push(section);
         self
     }
+
+    pub fn output_path(&self) -> String {
+        if self.slug.is_empty() || self.slug == "index" {
+            "index.html".into()
+        } else {
+            format!("{}/index.html", self.slug)
+        }
+    }
 }
 
 /// A single content brick on a page.
@@ -236,6 +244,10 @@ impl Page {
 /// whose feature is enabled are available at compile time.
 #[derive(Clone)]
 pub enum ProjectSection {
+    #[cfg(feature = "brick-widget")]
+    Widget(crate::bricks::widget::Widget),
+    #[cfg(feature = "brick-nexus-highlights")]
+    NexusHighlights(crate::bricks::nexus_highlights::NexusHighlights),
     #[cfg(feature = "brick-company")]
     Company(crate::company::CompanySection),
     #[cfg(feature = "brick-hero")]
@@ -264,4 +276,106 @@ pub enum ProjectSection {
     Content(ContentSection),
     #[cfg(feature = "brick-custom")]
     Custom(CustomSection),
+}
+
+impl ProjectSection {
+    #[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
+    pub(crate) fn is_interactive(&self) -> bool {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "brick-widget")]
+            Self::Widget(_) => true,
+            #[cfg(feature = "brick-nexus-highlights")]
+            Self::NexusHighlights(_) => true,
+            _ => false,
+        }
+    }
+
+    #[cfg(any(
+        feature = "brick-company",
+        feature = "brick-widget",
+        feature = "brick-nexus-highlights"
+    ))]
+    pub(crate) fn id(&self) -> Option<&str> {
+        match self {
+            #[cfg(feature = "brick-widget")]
+            Self::Widget(s) => Some(&s.id),
+            #[cfg(feature = "brick-nexus-highlights")]
+            Self::NexusHighlights(s) => Some(&s.id),
+            #[cfg(feature = "brick-company")]
+            Self::Company(s) => Some(s.id()),
+            #[cfg(feature = "brick-feature-grid")]
+            Self::FeatureGrid(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-install")]
+            Self::Install(s) => Some(&s.id),
+            #[cfg(feature = "brick-person-mention")]
+            Self::PersonMention(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-project-grid")]
+            Self::ProjectGrid(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-workflow-steps")]
+            Self::WorkflowSteps(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-audience-grid")]
+            Self::AudienceGrid(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-trust-panel")]
+            Self::TrustPanel(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-screenshot-grid")]
+            Self::ScreenshotGrid(s) => Some(&s.id),
+            #[cfg(feature = "brick-capability-matrix")]
+            Self::CapabilityMatrix(s) => Some(&s.id),
+            #[cfg(feature = "brick-comparison")]
+            Self::Comparison(s) => s.id.as_deref(),
+            #[cfg(feature = "brick-content")]
+            Self::Content(s) => (!s.id.is_empty()).then_some(s.id.as_str()),
+            #[cfg(feature = "brick-hero")]
+            Self::Hero(_) => None,
+            #[cfg(feature = "brick-custom")]
+            Self::Custom(_) => None,
+        }
+    }
+
+    pub(crate) fn module_asset(&self) -> Option<(&'static str, &'static str)> {
+        #[allow(unreachable_patterns)]
+        match self {
+            #[cfg(feature = "brick-widget")]
+            Self::Widget(_) => Some(crate::bricks::widget::MODULE),
+            #[cfg(feature = "brick-nexus-highlights")]
+            Self::NexusHighlights(_) => Some(crate::bricks::nexus_highlights::MODULE),
+            _ => None,
+        }
+    }
+}
+
+impl ProjectSite {
+    pub(crate) fn section_assets(&self) -> std::collections::BTreeMap<&'static str, &'static str> {
+        self.pages
+            .iter()
+            .flat_map(|page| {
+                page.sections
+                    .iter()
+                    .filter_map(ProjectSection::module_asset)
+            })
+            .collect()
+    }
+
+    #[cfg(any(
+        feature = "brick-company",
+        feature = "brick-widget",
+        feature = "brick-nexus-highlights"
+    ))]
+    pub(crate) fn section_output_paths(&self) -> std::collections::BTreeSet<String> {
+        #[allow(unused_mut)]
+        let mut paths: std::collections::BTreeSet<_> = self
+            .section_assets()
+            .into_keys()
+            .map(str::to_owned)
+            .collect();
+        #[cfg(feature = "brick-widget")]
+        for section in self.pages.iter().flat_map(|page| &page.sections) {
+            #[allow(irrefutable_let_patterns)]
+            if let ProjectSection::Widget(widget) = section {
+                paths.insert(widget.output_path());
+            }
+        }
+        paths
+    }
 }

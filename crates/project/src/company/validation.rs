@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use super::{CompanySection, TeamLayout};
+use crate::diagnostics::{RESERVED_IDS, identifier, output_paths_overlap};
 use crate::{Diagnostic, DiagnosticReport, ProjectSection, ProjectSite};
 
 pub(crate) fn validate(site: &ProjectSite, report: &mut DiagnosticReport) {
@@ -247,30 +248,24 @@ pub(crate) fn validate(site: &ProjectSite, report: &mut DiagnosticReport) {
     {
         generated.push("blog".to_owned());
     }
-    generated.extend(site.pages.iter().map(|page| {
-        if page.slug == "index" {
-            "index.html".into()
-        } else {
-            format!("{}/index.html", page.slug)
-        }
-    }));
+    generated.extend(site.pages.iter().map(crate::Page::output_path));
+    generated.extend(site.section_output_paths());
     if site.theme.font_url.as_deref() == Some(super::FONT_URL) {
         generated.extend([
             super::FONT_URL.trim_start_matches('/').into(),
             "fonts/Inter-LICENSE.txt".into(),
         ]);
     }
-    let mut outputs = Vec::new();
+    let mut outputs: Vec<&str> = Vec::new();
     for path in generated
         .iter()
         .map(String::as_str)
         .chain(site.assets.iter().map(|a| a.target.trim_start_matches('/')))
     {
-        if outputs.iter().any(|other: &&str| {
-            path == *other
-                || path.starts_with(&format!("{other}/"))
-                || other.starts_with(&format!("{path}/"))
-        }) {
+        if outputs
+            .iter()
+            .any(|other| output_paths_overlap(path, other))
+        {
             error(
                 report,
                 "company.output.collision",
@@ -302,7 +297,7 @@ pub(crate) fn validate(site: &ProjectSite, report: &mut DiagnosticReport) {
 }
 
 fn validate_ids(site: &ProjectSite, page: &crate::Page, report: &mut DiagnosticReport) {
-    let mut anchors = HashSet::from(["main-content".to_owned(), "company-navigation".to_owned()]);
+    let mut anchors = HashSet::from(RESERVED_IDS.map(str::to_owned));
     let mut register = |id: &str| {
         if !identifier(id) || !anchors.insert(id.to_owned()) {
             error(
@@ -313,36 +308,7 @@ fn validate_ids(site: &ProjectSite, page: &crate::Page, report: &mut DiagnosticR
         }
     };
     for section in &page.sections {
-        let id = match section {
-            ProjectSection::Company(section) => Some(section.id()),
-            #[cfg(feature = "brick-hero")]
-            ProjectSection::Hero(_) => None,
-            #[cfg(feature = "brick-feature-grid")]
-            ProjectSection::FeatureGrid(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-install")]
-            ProjectSection::Install(s) => Some(s.id.as_str()),
-            #[cfg(feature = "brick-person-mention")]
-            ProjectSection::PersonMention(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-project-grid")]
-            ProjectSection::ProjectGrid(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-workflow-steps")]
-            ProjectSection::WorkflowSteps(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-audience-grid")]
-            ProjectSection::AudienceGrid(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-trust-panel")]
-            ProjectSection::TrustPanel(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-screenshot-grid")]
-            ProjectSection::ScreenshotGrid(s) => Some(s.id.as_str()),
-            #[cfg(feature = "brick-capability-matrix")]
-            ProjectSection::CapabilityMatrix(s) => Some(s.id.as_str()),
-            #[cfg(feature = "brick-comparison")]
-            ProjectSection::Comparison(s) => s.id.as_deref(),
-            #[cfg(feature = "brick-content")]
-            ProjectSection::Content(s) => (!s.id.is_empty()).then_some(s.id.as_str()),
-            #[cfg(feature = "brick-custom")]
-            ProjectSection::Custom(_) => None,
-        };
-        if let Some(id) = id {
+        if let Some(id) = section.id() {
             register(id);
         }
         if let ProjectSection::Company(CompanySection::Team(team)) = section {
@@ -366,12 +332,6 @@ fn required(report: &mut DiagnosticReport, text: &str, name: &str) {
             format!("{name} must not be empty."),
         );
     }
-}
-fn identifier(text: &str) -> bool {
-    !text.is_empty()
-        && text
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 fn safe_path(text: &str) -> bool {
     !text.is_empty()

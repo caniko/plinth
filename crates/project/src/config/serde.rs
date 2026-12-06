@@ -32,6 +32,15 @@ pub fn load_project_site(path: impl AsRef<Path>) -> Result<ProjectSite, ConfigEr
         }
     }
     let mut site = build_site(config, path, base)?;
+    #[cfg(feature = "brick-widget")]
+    for section in site.pages.iter().flat_map(|page| &page.sections) {
+        #[allow(irrefutable_let_patterns)]
+        if let ProjectSection::Widget(widget) = section
+            && !widget.bundle_dir.as_os_str().is_empty()
+        {
+            source_paths.push(widget.bundle_dir.clone());
+        }
+    }
     #[cfg(feature = "brick-blog")]
     if let Some(blog) = &site.blog {
         source_paths.push(blog.directory.clone());
@@ -63,6 +72,11 @@ pub fn project_watch_paths(path: impl AsRef<Path>) -> Result<Vec<PathBuf>, Confi
     for page in &config.pages {
         #[allow(unused_variables)]
         for section in &page.sections {
+            #[cfg(feature = "brick-widget")]
+            #[allow(irrefutable_let_patterns)]
+            if let SectionConfig::Widget(widget) = section {
+                push_watch_path(&mut paths, resolve_path(base, widget.bundle_dir.clone()));
+            }
             #[cfg(feature = "brick-capability-matrix")]
             if let SectionConfig::CapabilityMatrix { source, .. } = section {
                 for path in crate::bricks::capability_matrix::config::watch_paths(base, source) {
@@ -286,6 +300,15 @@ fn build_section(
     people: &[PersonReference],
 ) -> Result<ProjectSection, ConfigError> {
     Ok(match config {
+        #[cfg(feature = "brick-widget")]
+        SectionConfig::Widget(mut widget) => {
+            if !widget.bundle_dir.as_os_str().is_empty() {
+                widget.bundle_dir = resolve_path(base, widget.bundle_dir);
+            }
+            ProjectSection::Widget(widget)
+        }
+        #[cfg(feature = "brick-nexus-highlights")]
+        SectionConfig::NexusHighlights(highlights) => ProjectSection::NexusHighlights(highlights),
         #[cfg(feature = "brick-company")]
         SectionConfig::Mission(section) => {
             ProjectSection::Company(crate::company::CompanySection::Mission(section))

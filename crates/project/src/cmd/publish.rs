@@ -43,11 +43,7 @@ pub(crate) fn publish_manifest<'a>(
             .map(|page| PageManifest {
                 slug: &page.slug,
                 title: &page.title,
-                path: if page.slug == "index" {
-                    "index.html".into()
-                } else {
-                    format!("{}/index.html", page.slug)
-                },
+                path: page.output_path(),
             })
             .collect(),
         files,

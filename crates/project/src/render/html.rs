@@ -4,9 +4,14 @@ use plinth_person::{ExternalLink, LinkKind};
 #[cfg(any(
     feature = "brick-feature-grid",
     feature = "brick-workflow-steps",
-    feature = "brick-trust-panel"
+    feature = "brick-trust-panel",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
 ))]
 pub(crate) fn section_heading(eyebrow: Option<&str>, heading: &str, intro: &str) -> String {
+    if eyebrow.is_none() && heading.is_empty() && intro.is_empty() {
+        return String::new();
+    }
     let eyebrow = eyebrow.map_or_else(String::new, |text| {
         format!("<p class=\"section-eyebrow\">{}</p>", escape_text(text),)
     });
@@ -15,10 +20,12 @@ pub(crate) fn section_heading(eyebrow: Option<&str>, heading: &str, intro: &str)
     } else {
         format!("<p>{}</p>", escape_text(intro))
     };
-    format!(
-        "<div class=\"section-heading tartan-flow\">{eyebrow}<h2>{}</h2>{intro}</div>",
-        escape_text(heading)
-    )
+    let heading = if heading.is_empty() {
+        String::new()
+    } else {
+        format!("<h2>{}</h2>", escape_text(heading))
+    };
+    format!("<div class=\"section-heading tartan-flow\">{eyebrow}{heading}{intro}</div>")
 }
 
 /// Returns an HTML `id` attribute fragment, or the empty string when `id` is

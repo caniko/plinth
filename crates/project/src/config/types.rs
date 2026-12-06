@@ -197,6 +197,10 @@ pub struct PageConfig {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SectionConfig {
+    #[cfg(feature = "brick-widget")]
+    Widget(crate::bricks::widget::Widget),
+    #[cfg(feature = "brick-nexus-highlights")]
+    NexusHighlights(crate::bricks::nexus_highlights::NexusHighlights),
     #[cfg(feature = "brick-company")]
     Mission(crate::company::Mission),
     #[cfg(feature = "brick-company")]

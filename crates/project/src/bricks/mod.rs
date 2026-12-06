@@ -31,6 +31,10 @@ pub mod feature_grid;
 pub mod hero;
 #[cfg(feature = "brick-install")]
 pub mod install;
+#[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
+mod interactive;
+#[cfg(feature = "brick-nexus-highlights")]
+pub mod nexus_highlights;
 #[cfg(feature = "brick-person-mention")]
 pub mod person_mention;
 #[cfg(feature = "brick-project-grid")]
@@ -39,6 +43,8 @@ pub mod project_grid;
 pub mod screenshot_grid;
 #[cfg(feature = "brick-trust-panel")]
 pub mod trust_panel;
+#[cfg(feature = "brick-widget")]
+pub mod widget;
 #[cfg(feature = "brick-workflow-steps")]
 pub mod workflow_steps;
 
@@ -99,6 +105,11 @@ pub fn enabled_bricks() -> Vec<Box<dyn ProjectBrick>> {
     #[cfg(feature = "brick-blog")]
     bricks.push(Box::new(blog::BlogBrick));
 
+    #[cfg(feature = "brick-widget")]
+    bricks.push(Box::new(widget::WidgetBrick));
+    #[cfg(feature = "brick-nexus-highlights")]
+    bricks.push(Box::new(nexus_highlights::NexusHighlightsBrick));
+
     bricks
 }
 
@@ -146,6 +157,10 @@ mod tests {
         assert!(names.contains(&"trust_panel"));
         #[cfg(feature = "brick-blog")]
         assert!(names.contains(&"blog"));
+        #[cfg(feature = "brick-widget")]
+        assert!(names.contains(&"widget"));
+        #[cfg(feature = "brick-nexus-highlights")]
+        assert!(names.contains(&"nexus_highlights"));
 
         #[cfg(not(any(
             feature = "brick-hero",
@@ -163,6 +178,8 @@ mod tests {
             feature = "brick-trust-panel",
             feature = "brick-company",
             feature = "brick-blog",
+            feature = "brick-widget",
+            feature = "brick-nexus-highlights",
         )))]
         assert!(names.is_empty());
     }
