@@ -1,0 +1,50 @@
+[site]
+title = "Widget lifecycle"
+description = "Browser fixture for interactive widgets"
+
+[[assets]]
+source = "poster.svg"
+target = "/assets/widget-poster.svg"
+
+[[pages]]
+slug = "index"
+title = "Widgets"
+
+[[pages.sections]]
+type = "widget"
+id = "visible-demo"
+bundle_dir = "bundle"
+mount_mode = "visible"
+fallback_html = "<p>Static visible-widget fallback</p>"
+
+[[pages.sections]]
+type = "widget"
+id = "click-demo"
+bundle_dir = "bundle"
+mount_mode = "click"
+poster_src = "/assets/widget-poster.svg"
+poster_alt = "Widget preview"
+
+[[pages]]
+slug = "graphics"
+title = "Graphics"
+
+[[pages.sections]]
+type = "widget"
+id = "webgl-demo"
+bundle_dir = "bundle"
+mount_mode = "click"
+requires = ["webgl2"]
+aspect_ratio = "16 / 10"
+min_height = "540px"
+poster_src = "/assets/widget-poster.svg"
+poster_alt = "Graphics preview"
+fallback_html = "<p>Static graphics fallback</p>"
+
+[[pages.sections]]
+type = "widget"
+id = "webgpu-demo"
+bundle_dir = "bundle"
+mount_mode = "click"
+requires = ["webgpu"]
+fallback_html = "<p>Static WebGPU fallback</p>"

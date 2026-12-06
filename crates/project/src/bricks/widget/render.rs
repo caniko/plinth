@@ -78,7 +78,8 @@ pub(crate) fn render(widget: &Widget, bundle: &Bundle) -> String {
         .replace('\u{2029}', "\\u2029");
     let _ = write!(
         html,
-        "<button type=\"button\" class=\"pp-widget-launch\">{label}</button>\
+        "<button type=\"button\" class=\"pp-widget-launch\" disabled>{label}</button>\
+         <noscript><p class=\"pp-widget-status\">JavaScript is required to launch the interactive view.</p></noscript>\
          <p class=\"pp-widget-status\" role=\"status\" aria-live=\"polite\" hidden></p></div>\
          <div class=\"pp-widget-stage\" hidden></div>\
          <script type=\"application/json\" class=\"pp-widget-props\">{props}</script></div>"

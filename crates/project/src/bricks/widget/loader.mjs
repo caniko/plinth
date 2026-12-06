@@ -47,19 +47,21 @@ function readTheme(host) {
   return theme;
 }
 
-function checkCapabilities(requires) {
+function missingCapability(requires) {
   if (typeof WebAssembly !== "object" || typeof WebAssembly.instantiate !== "function") {
-    throw new Error("WebAssembly is unavailable.");
+    return "WebAssembly";
   }
   if (requires.includes("webgl2")) {
     const gl = document.createElement("canvas").getContext("webgl2");
-    if (!gl) throw new Error("WebGL 2 is unavailable.");
+    if (!gl) return "WebGL 2";
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
-  if (requires.includes("webgpu") && !("gpu" in navigator && Boolean(navigator.gpu))) {
-    throw new Error("WebGPU is unavailable.");
+  if (requires.includes("webgpu") && (!navigator.gpu || typeof navigator.gpu.requestAdapter !== "function")) {
+    return "WebGPU";
   }
 }
+
+const failedImports = new Set();
 
 function setup(host) {
   const {
@@ -74,12 +76,25 @@ function setup(host) {
   const label = button.textContent;
   const lifecycle = new AbortController();
   const eventOptions = { signal: lifecycle.signal };
+  const required = requires.split(",");
+  const entryUrl = new URL(entry, document.baseURI).href;
   let controller, handle, theme, inView, reportedVisibility;
+  let importFailed = failedImports.has(entryUrl);
   let autoObserver;
   const note = (text = "") => {
     status.hidden = !text;
     status.textContent = text;
   };
+  const unsupported = capability => {
+    button.hidden = true;
+    button.disabled = true;
+    note(`This interactive view requires ${capability}, which is unavailable in this browser.`);
+  };
+  const missing = missingCapability(required);
+  if (missing) {
+    unsupported(missing);
+    return;
+  }
   function notify(method, value) {
     try {
       handle?.[method]?.(value);
@@ -118,9 +133,13 @@ function setup(host) {
     stage.replaceChildren();
     fallback.hidden = false;
     host.classList.remove("pp-widget-mounting");
-    button.disabled = false;
+    button.disabled = lifecycle.signal.aborted;
   }
   async function launch() {
+    if (importFailed) {
+      window.location.reload();
+      return;
+    }
     if (controller || lifecycle.signal.aborted) return;
     autoObserver?.disconnect();
     const attempt = new AbortController();
@@ -128,12 +147,13 @@ function setup(host) {
     const focus = document.activeElement === button;
     button.disabled = true;
     note("Loading interactive view…");
+    let phase = "import";
     try {
-      checkCapabilities(requires.split(","));
       const assetBaseUrl = new URL(base, document.baseURI).href;
       const wasmUrl = wasm ? new URL(wasm, document.baseURI).href : "";
       const props = JSON.parse(propsNode.textContent);
-      const module = await import(new URL(entry, document.baseURI).href);
+      const module = await import(entryUrl);
+      phase = "mount";
       if (attempt.signal.aborted) return;
       theme = readTheme(host);
       stage.inert = true;
@@ -156,7 +176,8 @@ function setup(host) {
       stage.hidden = false;
       stage.inert = false;
       fallback.hidden = true;
-      if (focus && document.activeElement === document.body) {
+      note();
+      if (focus && (document.activeElement === document.body || document.activeElement === button)) {
         stage.tabIndex = -1;
         stage.focus({ preventScroll: true });
       }
@@ -165,45 +186,72 @@ function setup(host) {
     } catch (error) {
       if (attempt.signal.aborted) return;
       console.error(`Widget ${id}: mount failed`, error);
+      importFailed = phase === "import";
+      if (importFailed) failedImports.add(entryUrl);
       reset();
-      button.textContent = "Retry interactive view";
+      button.textContent = importFailed ? "Reload to retry" : "Retry interactive view";
       note("The interactive view could not be loaded.");
       if (focus && document.activeElement === document.body) button.focus({ preventScroll: true });
     }
   }
 
-  const observer = new MutationObserver(themeChanged);
-  observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-color-scheme", "data-palette", "class", "style"] });
-  dark.addEventListener("change", themeChanged, eventOptions);
-  document.addEventListener("visibilitychange", visibilityChanged, eventOptions);
-
-  let intersection;
-  if ("IntersectionObserver" in window) {
-    intersection = new IntersectionObserver(([item]) => {
-      inView = item.isIntersecting;
-      visibilityChanged();
-    });
-    intersection.observe(host);
-    if (mode === "visible") {
-      autoObserver = new IntersectionObserver(([item]) => {
-        if (item.isIntersecting) launch();
-      }, { rootMargin: "200px 0px" });
-      autoObserver.observe(host);
+  let observer, intersection;
+  const activate = () => {
+    if (lifecycle.signal.aborted) return;
+    button.hidden = false;
+    button.disabled = false;
+    button.addEventListener("click", launch, eventOptions);
+    if (importFailed) {
+      button.textContent = "Reload to retry";
+      note("The interactive view could not be loaded.");
+      return;
     }
-  } else {
-    inView = true;
-  }
-  button.addEventListener("click", launch, eventOptions);
+    note();
+    observer = new MutationObserver(themeChanged);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-color-scheme", "data-palette", "class", "style"] });
+    dark.addEventListener("change", themeChanged, eventOptions);
+    document.addEventListener("visibilitychange", visibilityChanged, eventOptions);
+
+    if ("IntersectionObserver" in window) {
+      intersection = new IntersectionObserver(([item]) => {
+        inView = item.isIntersecting;
+        visibilityChanged();
+      });
+      intersection.observe(host);
+      if (mode === "visible") {
+        autoObserver = new IntersectionObserver(([item]) => {
+          if (item.isIntersecting) launch();
+        }, { rootMargin: "200px 0px" });
+        autoObserver.observe(host);
+      }
+    } else {
+      inView = true;
+    }
+    if (mode === "eager") launch();
+  };
   window.addEventListener("pagehide", () => {
     lifecycle.abort();
-    observer.disconnect();
+    observer?.disconnect();
     intersection?.disconnect();
     autoObserver?.disconnect();
     reset();
-    note();
-    button.textContent = label;
+    if (!importFailed) {
+      note();
+      button.textContent = label;
+    }
   }, { once: true });
-  if (mode === "eager") launch();
+  if (required.includes("webgpu")) {
+    Promise.resolve().then(() => navigator.gpu.requestAdapter()).then(
+      adapter => {
+        if (lifecycle.signal.aborted) return;
+        if (adapter) activate();
+        else unsupported("WebGPU");
+      },
+      () => { if (!lifecycle.signal.aborted) unsupported("WebGPU"); },
+    );
+  } else {
+    activate();
+  }
 }
 
 function initialize() {

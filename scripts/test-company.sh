@@ -7,3 +7,4 @@ if command -v xvfb-run >/dev/null 2>&1; then
 else
   npm --prefix e2e run test:company
 fi
+npm --prefix e2e run test:widget

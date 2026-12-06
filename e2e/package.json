@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test",
     "test:headed": "playwright test --headed",
-    "test:company": "playwright test --config company.config.ts"
+    "test:company": "playwright test --config company.config.ts",
+    "test:widget": "playwright test --config widget.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

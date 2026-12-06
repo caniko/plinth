@@ -1608,7 +1608,11 @@
     overflow-wrap: anywhere;
   }
   :is(.pp-widget, .pp-nexus-highlights) [hidden] { display: none; }
-  .pp-widget { display: grid; position: relative; }
+  .pp-widget {
+    display: grid;
+    position: relative;
+    max-width: 100%;
+  }
   .pp-widget-fallback { display: grid; align-content: center; gap: 1rem; padding: clamp(.75rem, 3vw, 1.5rem); }
   .pp-widget-fallback picture img { display: block; width: 100%; height: auto; border-radius: var(--pp-radius, .5rem); }
   .pp-widget-launch {
@@ -1625,7 +1629,7 @@
     cursor: pointer;
   }
   .pp-widget-launch:focus-visible { outline: 2px solid var(--pp-accent, var(--pp-default-accent)); outline-offset: 3px; }
-  .pp-widget-launch:disabled { cursor: wait; }
+  .pp-widget-launch:disabled { cursor: not-allowed; }
   .pp-widget-stage { min-width: 0; }
   .pp-widget.pp-widget-mounting > .pp-widget-stage[hidden] {
     display: block !important;
