@@ -37,6 +37,10 @@ impl Cta {
 /// title (`<h1>`), tagline, subtitle, byline, and action buttons.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct Hero {
+    pub layout: HeroLayout,
+    /// Decorative artwork URL for the editorial layout.
+    pub artwork_src: Option<String>,
+    pub secondary_cta_style: SecondaryCtaStyle,
     /// Optional short category label above the heading.
     pub eyebrow: Option<String>,
     /// Optional supporting copy below the actions.
@@ -61,4 +65,20 @@ pub struct Hero {
     pub person: Option<String>,
     /// Call-to-action buttons displayed in `<div class="hero-actions">`.
     pub ctas: Vec<Cta>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HeroLayout {
+    #[default]
+    Default,
+    Editorial,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SecondaryCtaStyle {
+    #[default]
+    Default,
+    Underline,
 }

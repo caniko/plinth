@@ -291,6 +291,20 @@ pub fn load_theme(config: &Path) -> Result<(ProjectTheme, Vec<String>), Report> 
         warnings
             .push("font_url is ignored: the progress page makes no network requests".to_string());
     }
+    if theme.mono_font_url.is_some() || theme.mono_font_preset.is_some() {
+        theme.mono_font_url = None;
+        theme.mono_font_preset = None;
+        warnings.push(
+            "mono font resources are ignored: the progress page makes no network requests"
+                .to_string(),
+        );
+    }
+    theme.mono_font_family = None;
+    theme.surface_hover = None;
+    theme.radius = None;
+    theme.max_width = None;
+    theme.hero_surface = None;
+    theme.chrome_surface = None;
 
     for (field, value) in [
         ("paper", &theme.paper),

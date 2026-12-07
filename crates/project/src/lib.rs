@@ -38,7 +38,10 @@ pub use bricks::screenshot_grid::{Screenshot, ScreenshotGrid};
 pub use bricks::trust_panel::{TrustItem, TrustPanel};
 #[cfg(feature = "brick-workflow-steps")]
 pub use bricks::workflow_steps::{WorkflowStep, WorkflowSteps};
-pub use config::{ProjectConfig, load_project_site, load_theme, project_watch_paths};
+pub use config::{
+    HeroSurfaceConfig, MonoFontPreset, ProjectConfig, SurfaceConfig, load_project_site, load_theme,
+    project_watch_paths,
+};
 pub use diagnostics::{Diagnostic, DiagnosticReport, Severity, assert_valid, validate_site};
 #[cfg(feature = "brick-install")]
 pub use diagnostics::{InstallRouteUxFinding, InstallUxReport, install_ux_report};

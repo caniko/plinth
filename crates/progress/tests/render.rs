@@ -259,3 +259,47 @@ fn theme_config_rejects_unsafe_values() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn theme_config_strips_mono_font_and_stays_resource_free() {
+    let dir = std::env::temp_dir().join(format!("plinth-progress-mono-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("plinth-project.toml");
+    std::fs::write(
+        &config,
+        r#"
+[theme]
+mono_font_preset = "ibm-plex-mono"
+mono_font_family = "</style><script>alert(1)</script>"
+mono_font_url = "https://example.com/mono.woff2"
+"#,
+    )
+    .unwrap();
+    let (theme, warnings) = load_theme(&config).expect("mono fields strip cleanly");
+    assert_eq!(theme.mono_font_family, None);
+    assert_eq!(theme.mono_font_url, None);
+    assert_eq!(theme.mono_font_preset, None);
+    assert!(!warnings.is_empty());
+
+    let html = render(&example(), &theme);
+    assert_eq!(html.matches("</style>").count(), 1);
+    for forbidden in ["<script", "url(", "@font-face", "--pp-font-mono"] {
+        assert!(!html.contains(forbidden), "{forbidden} reached output");
+    }
+
+    let direct = ProjectTheme {
+        mono_font_family: Some("</style><script>alert(1)</script>".into()),
+        mono_font_url: Some("https://example.com/mono.woff2".into()),
+        mono_font_preset: Some(plinth_project::MonoFontPreset::IbmPlexMono),
+        ..ProjectTheme::default()
+    };
+    let direct_html = render(&example(), &direct);
+    assert_eq!(direct_html.matches("</style>").count(), 1);
+    for forbidden in ["<script", "url(", "@font-face", "--pp-font-mono"] {
+        assert!(
+            !direct_html.contains(forbidden),
+            "{forbidden} reached direct render output"
+        );
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

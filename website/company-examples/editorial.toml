@@ -1,0 +1,138 @@
+[site]
+title = "Meridian Institute"
+description = "Open instruments and records for field research."
+footer_note = "Meridian Institute · Public research and instrumentation"
+
+[company]
+location = "Independent research collective"
+
+[company.header]
+sticky = true
+translucent = true
+height = "72px"
+cta_style = "outline"
+mobile_breakpoint_px = 900
+
+[company.motion]
+motif = "orbital_canvas"
+parallax_factor = 0.15
+
+[theme]
+paper = "#f5f2e9"
+surface = "#ebe7dc"
+surface_hover = "#e1ddce"
+ink = "#171b26"
+ink_soft = "#464d61"
+line = "#a4a8b1"
+accent = "#303971"
+radius = "0px"
+max_width = "1200px"
+mono_font_preset = "ibm-plex-mono"
+
+[theme.hero_surface]
+background = "#17233b"
+surface = "#1c2b47"
+surface_hover = "#233654"
+ink = "#faf7ed"
+ink_soft = "#c2cee0"
+line = "#576e96"
+accent = "#a7d6ff"
+accent_soft = "#314d6c"
+accent_highlight = "#c7e7ff"
+accent_core = "#f8f2d6"
+grid_color = "rgb(167 214 255 / 9%)"
+grid_size = "32px"
+
+[theme.chrome_surface]
+background = "#111b30"
+ink = "#faf7ed"
+ink_soft = "#c2cee0"
+line = "#576e96"
+accent = "#a7d6ff"
+
+[[nav]]
+label = "Instruments"
+href = "/#instruments"
+
+[[nav]]
+label = "Archive"
+href = "/#archive"
+
+[[nav]]
+label = "Get in touch"
+href = "mailto:hello@example.org"
+primary = true
+
+[[footer_links]]
+label = "Contact"
+href = "mailto:hello@example.org"
+
+[[pages]]
+slug = "index"
+title = "Open instruments for field research"
+
+[[pages.sections]]
+type = "hero"
+layout = "editorial"
+eyebrow = "Methods and instruments"
+title = "Observe carefully.\nRecord openly."
+tagline = "Meridian builds open instruments that make observations easier to repeat and records easier to verify."
+subtitle = "From the first field note to the public archive."
+secondary_cta_style = "underline"
+ctas = [
+  { label = "Explore instruments", href = "#instruments", primary = true },
+  { label = "Browse the archive", href = "#archive" },
+]
+
+[[pages.sections]]
+type = "feature_grid"
+id = "instruments"
+card_style = "editorial"
+columns = 3
+show_index = true
+eyebrow = "01 / Active instruments"
+heading = "Three ways to observe"
+intro = "Each instrument records enough context for another team to repeat the work."
+
+[[pages.sections.features]]
+id = "transect"
+eyebrow = "Field sampling"
+title = "Transect"
+description = "Record sample locations and collection methods without leaving your field notebook."
+action = { label = "Read the sampling methods", href = "#archive" }
+
+[[pages.sections.features]]
+id = "ledger"
+eyebrow = "Provenance"
+title = "Ledger"
+description = "Trace each dataset back to the original observation."
+action = { label = "Find the source records", href = "#archive" }
+
+[[pages.sections.features]]
+id = "caliper"
+eyebrow = "Calibration"
+title = "Caliper"
+description = "Publish calibration results with the tolerances and reference measurements needed to interpret them."
+action = { label = "Read the calibration records", href = "#archive" }
+
+[[pages.sections]]
+type = "nexus_highlights"
+id = "archive"
+layout = "banner"
+badge = "Public record"
+eyebrow = "02 / Published evidence"
+heading = "The verification archive"
+intro = "Independent reviewers can trace findings to the public datasets and work used to verify them."
+endpoint = "/api/public/v1/highlights"
+fallback_href = "/methods/"
+fallback_label = "Read the archive methods"
+
+[[pages]]
+slug = "methods"
+title = "Archive methods"
+
+[[pages.sections]]
+type = "mission"
+id = "methods"
+heading = "How evidence is published"
+statement = "Each record identifies the dataset, the method, and the verification outcome."

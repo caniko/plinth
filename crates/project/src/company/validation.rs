@@ -40,6 +40,39 @@ pub(crate) fn validate(site: &ProjectSite, report: &mut DiagnosticReport) {
     if let Some(url) = &site.theme.font_url {
         image_url(report, url);
     }
+    if company
+        .header
+        .mobile_breakpoint_px
+        .is_some_and(|px| !(600..=1200).contains(&px))
+    {
+        error(
+            report,
+            "company.header.breakpoint",
+            "mobile_breakpoint_px must be between 600 and 1200.",
+        );
+    }
+    if company
+        .header
+        .height
+        .as_deref()
+        .is_some_and(|height| !crate::diagnostics::css_length(height))
+    {
+        error(
+            report,
+            "company.header.height",
+            "Header height must be a nonnegative CSS length.",
+        );
+    }
+    if motion
+        .parallax_factor
+        .is_some_and(|factor| !(0.0..=0.25).contains(&factor))
+    {
+        error(
+            report,
+            "company.motion.parallax",
+            "parallax_factor must be finite and between 0 and 0.25.",
+        );
+    }
     if !motion.duration_secs.is_finite() || !(8.0..=120.0).contains(&motion.duration_secs) {
         error(
             report,
@@ -256,6 +289,14 @@ pub(crate) fn validate(site: &ProjectSite, report: &mut DiagnosticReport) {
             "fonts/Inter-LICENSE.txt".into(),
         ]);
     }
+    #[cfg(feature = "brick-hero")]
+    if site
+        .pages
+        .iter()
+        .any(|page| super::render::has_orbital_hero(company, page))
+    {
+        generated.push("orbital.mjs".into());
+    }
     let mut outputs: Vec<&str> = Vec::new();
     for path in generated
         .iter()
@@ -310,6 +351,12 @@ fn validate_ids(site: &ProjectSite, page: &crate::Page, report: &mut DiagnosticR
     for section in &page.sections {
         if let Some(id) = section.id() {
             register(id);
+        }
+        #[cfg(feature = "brick-feature-grid")]
+        if let ProjectSection::FeatureGrid(grid) = section {
+            for id in grid.features.iter().filter_map(|card| card.id.as_deref()) {
+                register(id);
+            }
         }
         if let ProjectSection::Company(CompanySection::Team(team)) = section {
             for member in &site.members {

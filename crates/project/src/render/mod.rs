@@ -15,6 +15,24 @@ mod tests;
 /// Output file name for the copied nix-theme-broker stylesheet.
 const BROKER_CSS_FILE: &str = "broker-theme.css";
 
+pub(crate) const DEFAULT_BREAKPOINT: u16 = 760;
+const MONO_REGULAR: &str = "fonts/plinth-ibm-plex-mono-regular.woff2";
+const MONO_MEDIUM: &str = "fonts/plinth-ibm-plex-mono-medium.woff2";
+pub(crate) const MONO_FONT_ASSETS: [(&str, &[u8]); 3] = [
+    (
+        MONO_REGULAR,
+        include_bytes!("../company/IBMPlexMono-Regular.woff2"),
+    ),
+    (
+        MONO_MEDIUM,
+        include_bytes!("../company/IBMPlexMono-Medium.woff2"),
+    ),
+    (
+        "fonts/IBMPlexMono-LICENSE.txt",
+        include_bytes!("../company/IBMPlexMono-LICENSE.txt"),
+    ),
+];
+
 #[cfg(feature = "brick-hero")]
 pub use html::render_inline_text;
 pub(crate) use html::*;
@@ -111,6 +129,22 @@ pub fn render_static(site: &ProjectSite, options: &RenderOptions) -> Result<(), 
     }
 
     write_file(&options.output_dir.join("style.css"), &stylesheet(site))?;
+    if site.theme.mono_font_preset.is_some() {
+        for (path, bytes) in MONO_FONT_ASSETS {
+            write_bytes(&options.output_dir.join(path), bytes)?;
+        }
+    }
+    #[cfg(all(feature = "brick-company", feature = "brick-hero"))]
+    if site.company.as_ref().is_some_and(|company| {
+        site.pages
+            .iter()
+            .any(|page| crate::company::render::has_orbital_hero(company, page))
+    }) {
+        write_file(
+            &options.output_dir.join("orbital.mjs"),
+            include_str!("../company/orbital.mjs"),
+        )?;
+    }
     #[cfg(feature = "brick-company")]
     if site.company.is_some() {
         write_file(
@@ -528,6 +562,7 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
 
     #[cfg(feature = "brick-company")]
     if let Some(company) = &site.company {
+        let breakpoint = company.header.breakpoint();
         let mut body = crate::company::render::navigation(site, page);
         body.push_str("<main id=\"main-content\">");
         body.push_str(main);
@@ -541,7 +576,7 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
             body.push_str(&dev_reload_script(endpoint));
         }
         return format!(
-            "<!DOCTYPE html><html lang=\"{}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{} - {}</title><meta name=\"description\" content=\"{}\">{}<link rel=\"stylesheet\" href=\"/style.css\">{stylesheets}</head><body class=\"company-site\" data-motion-enabled=\"{}\" data-motion-state=\"static\" style=\"--pc-motion-duration:{}s;--pc-motion-intensity:{}\">{body}</body></html>",
+            "<!DOCTYPE html><html lang=\"{}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{} - {}</title><meta name=\"description\" content=\"{}\">{}<link rel=\"stylesheet\" href=\"/style.css\">{stylesheets}</head><body class=\"company-site\" data-nav-breakpoint=\"{breakpoint}\" data-motion-enabled=\"{}\" data-motion-state=\"static\" style=\"--pc-motion-duration:{}s;--pc-motion-intensity:{}\">{body}</body></html>",
             escape_attr(&company.language),
             escape_text(&page.title),
             escape_text(&site.title),
@@ -551,7 +586,7 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
                 &page.description
             }),
             crate::company::render::metadata(site, page, &page_url(site, &page.slug)),
-            company.motion.enabled && company.motion.intensity > 0.0,
+            company.motion.is_enabled(),
             company.motion.duration_secs,
             company.motion.intensity
         );
@@ -958,27 +993,45 @@ fn escape_json(input: &str) -> String {
 /// Prepends CSS custom-property theme variables from the site's theme
 /// configuration to the content of `style.css`.
 fn stylesheet(site: &ProjectSite) -> String {
-    #[cfg(feature = "brick-company")]
-    if site.company.is_some() {
-        return format!(
-            "@layer base, tartan-layout, layout, components, prose, minimal;\n{}\n{}\n{}\n{}{}",
-            theme_styles(&site.theme),
-            tartan_ui_assets::LAYOUT_STYLES,
-            include_str!("../style.css"),
-            include_str!("../company/style.css"),
-            blog_styles(site)
-        );
-    }
     let mut css = format!(
-        "@layer base, tartan-layout, layout, components, prose, minimal;\n{}\n{}\n{}",
+        "@layer base, tartan-layout, layout, components, prose, minimal, editorial;\n{}\n{}\n{}",
         theme_styles(&site.theme),
         tartan_ui_assets::LAYOUT_STYLES,
         include_str!("../style.css")
     );
-    if site.pages.iter().any(|page| page.scalable_text) {
+    #[cfg(feature = "brick-company")]
+    let breakpoint = if let Some(company) = &site.company {
+        use std::fmt::Write as _;
+        let bp = company.header.breakpoint();
+        css.push_str(&include_str!("../company/style.css").replace(
+            "(max-width: 759px), (width < 760px)",
+            &format!("(max-width: {}px), (width < {bp}px)", bp - 1),
+        ));
+        if let Some(height) = &company.header.height {
+            let _ = write!(
+                css,
+                "@layer editorial{{.company-site{{--pc-header-height:{}}}}}",
+                height.trim()
+            );
+        }
+        bp
+    } else {
+        DEFAULT_BREAKPOINT
+    };
+    #[cfg(not(feature = "brick-company"))]
+    let breakpoint = DEFAULT_BREAKPOINT;
+    css.push_str(&include_str!("../editorial.css").replace(
+        "(min-width: 760px)",
+        &format!("(min-width: {breakpoint}px)"),
+    ));
+    css.push_str(blog_styles(site));
+    #[cfg(feature = "brick-company")]
+    let project = site.company.is_none();
+    #[cfg(not(feature = "brick-company"))]
+    let project = true;
+    if project && site.pages.iter().any(|page| page.scalable_text) {
         css.push_str(include_str!("../scalable-text.css"));
     }
-    css.push_str(blog_styles(site));
     css
 }
 
@@ -1003,6 +1056,54 @@ pub fn theme_styles(theme: &ProjectTheme) -> String {
             "--pp-font-family:\"{}\";",
             escape_css_string(family)
         ));
+    }
+    let mono = match theme.mono_font_preset {
+        Some(crate::MonoFontPreset::IbmPlexMono) => Some("IBM Plex Mono"),
+        None => theme.mono_font_family.as_deref(),
+    };
+    if let Some(family) = mono {
+        css.push_str(&format!(
+            "--pp-font-mono:\"{}\",ui-monospace,monospace;",
+            escape_css_string(family)
+        ));
+    }
+    for (name, value, valid) in [
+        (
+            "--pp-surface-hover",
+            &theme.surface_hover,
+            crate::diagnostics::css_color as fn(&str) -> bool,
+        ),
+        ("--pp-radius", &theme.radius, crate::diagnostics::css_length),
+        (
+            "--pp-max-width",
+            &theme.max_width,
+            crate::diagnostics::css_length,
+        ),
+    ] {
+        if value.as_deref().is_some_and(valid) {
+            push_var(&mut css, name, value);
+        }
+    }
+    if let Some(surface) = &theme.hero_surface {
+        for (name, value) in surface.colors() {
+            if value.as_deref().is_some_and(crate::diagnostics::css_color) {
+                push_var(&mut css, &format!("--pp-hero-{name}"), value);
+            }
+        }
+        if surface
+            .grid_size
+            .as_deref()
+            .is_some_and(crate::diagnostics::css_length)
+        {
+            push_var(&mut css, "--pp-hero-grid-size", &surface.grid_size);
+        }
+    }
+    if let Some(surface) = &theme.chrome_surface {
+        for (name, value) in surface.colors() {
+            if value.as_deref().is_some_and(crate::diagnostics::css_color) {
+                push_var(&mut css, &format!("--pp-chrome-{name}"), value);
+            }
+        }
     }
     let broker = theme.broker_css.is_some();
     // The broker owns the muted accent role; the configured soft colour (or the
@@ -1108,6 +1209,59 @@ pub fn theme_styles(theme: &ProjectTheme) -> String {
             "@font-face{{font-family:\"{}\";src:url(\"{}\") format(\"woff2\");font-weight:100 900;font-style:normal;font-display:swap;}}",
             escape_css_string(family), escape_css_string(url),
         ));
+    }
+    match (theme.mono_font_preset, mono, theme.mono_font_url.as_deref()) {
+        (Some(crate::MonoFontPreset::IbmPlexMono), Some(family), _) => {
+            for (weight, path) in [(400, MONO_REGULAR), (500, MONO_MEDIUM)] {
+                css.push_str(&format!("@font-face{{font-family:\"{family}\";src:url(\"/{path}\") format(\"woff2\");font-weight:{weight};font-style:normal;font-display:swap;}}"));
+            }
+        }
+        (None, Some(family), Some(url)) => css.push_str(&format!(
+            "@font-face{{font-family:\"{}\";src:url(\"{}\") format(\"woff2\");font-style:normal;font-display:swap;}}",
+            escape_css_string(family), escape_css_string(url),
+        )),
+        _ => {}
+    }
+    for (scope, selector, base_colors, has_bg) in [
+        (
+            "hero",
+            ":is(.hero, .company-hero)",
+            theme
+                .hero_surface
+                .as_ref()
+                .map(|s| s.colors()[..8].to_vec()),
+            theme
+                .hero_surface
+                .as_ref()
+                .and_then(|s| s.background.as_deref())
+                .is_some_and(crate::diagnostics::css_color),
+        ),
+        (
+            "chrome",
+            ":is(.company-header, .top-nav, .site-footer)",
+            theme.chrome_surface.as_ref().map(|s| s.colors().to_vec()),
+            theme
+                .chrome_surface
+                .as_ref()
+                .and_then(|s| s.background.as_deref())
+                .is_some_and(crate::diagnostics::css_color),
+        ),
+    ] {
+        if let Some(colors) = base_colors {
+            use std::fmt::Write as _;
+            let _ = write!(css, "@layer editorial{{{selector}{{");
+            for (name, value) in colors {
+                if value.as_deref().is_some_and(crate::diagnostics::css_color) {
+                    let role = if name == "background" { "paper" } else { name };
+                    let _ = write!(css, "--pp-{role}:var(--pp-{scope}-{name});");
+                }
+            }
+            css.push_str("--tartan-line:var(--pp-line,#30363d);--tartan-surface:var(--pp-surface,#161b22);--tartan-ink:var(--pp-ink,#e6edf3);--tartan-accent:var(--pp-accent,#58a6ff);color:var(--tartan-ink);");
+            if has_bg {
+                css.push_str("background-color:var(--pp-paper);");
+            }
+            css.push_str("}}");
+        }
     }
     css
 }

@@ -216,6 +216,14 @@ fn build_theme(config: ThemeConfig, base: &Path) -> ProjectTheme {
     };
     theme.font_family = config.font_family;
     theme.font_url = config.font_url;
+    theme.surface_hover = config.surface_hover;
+    theme.radius = config.radius;
+    theme.max_width = config.max_width;
+    theme.hero_surface = config.hero_surface;
+    theme.chrome_surface = config.chrome_surface;
+    theme.mono_font_family = config.mono_font_family;
+    theme.mono_font_url = config.mono_font_url;
+    theme.mono_font_preset = config.mono_font_preset;
     theme.broker_css = config.broker_css.map(|path| resolve_path(base, path));
     if config.paper.is_some() {
         theme.paper = config.paper;
@@ -339,6 +347,9 @@ fn build_section(
         }
         #[cfg(feature = "brick-hero")]
         SectionConfig::Hero {
+            layout,
+            artwork_src,
+            secondary_cta_style,
             eyebrow,
             note,
             preview_src,
@@ -355,6 +366,9 @@ fn build_section(
             let mut hero = crate::bricks::hero::config::build_hero(
                 logo_src, title, tagline, subtitle, person, ctas,
             );
+            hero.layout = layout;
+            hero.artwork_src = artwork_src;
+            hero.secondary_cta_style = secondary_cta_style;
             hero.eyebrow = eyebrow;
             hero.note = note;
             hero.preview_src = preview_src;
@@ -365,6 +379,9 @@ fn build_section(
         }
         #[cfg(feature = "brick-feature-grid")]
         SectionConfig::FeatureGrid {
+            columns,
+            show_index,
+            card_style,
             eyebrow,
             id,
             features,
@@ -372,6 +389,9 @@ fn build_section(
             intro,
         } => {
             let mut grid = crate::bricks::feature_grid::config::build_feature_grid(id, features);
+            grid.columns = columns;
+            grid.show_index = show_index;
+            grid.card_style = card_style;
             grid.heading = heading;
             grid.eyebrow = eyebrow;
             grid.intro = intro;

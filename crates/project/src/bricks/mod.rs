@@ -31,8 +31,7 @@ pub mod feature_grid;
 pub mod hero;
 #[cfg(feature = "brick-install")]
 pub mod install;
-#[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
-mod interactive;
+pub(crate) mod interactive;
 #[cfg(feature = "brick-nexus-highlights")]
 pub mod nexus_highlights;
 #[cfg(feature = "brick-person-mention")]

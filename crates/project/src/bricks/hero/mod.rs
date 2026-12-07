@@ -6,7 +6,7 @@ pub mod render;
 
 use super::ProjectBrick;
 
-pub use model::{Cta, Hero};
+pub use model::{Cta, Hero, HeroLayout, SecondaryCtaStyle};
 
 /// Brick that renders the page hero section.
 ///

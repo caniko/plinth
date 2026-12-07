@@ -4,6 +4,9 @@
 /// `<div class="features-grid">` of [`Feature`] cards.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct FeatureGrid {
+    pub columns: Option<u8>,
+    pub show_index: Option<bool>,
+    pub card_style: FeatureCardStyle,
     /// Optional short label above the section heading.
     pub eyebrow: Option<String>,
     /// Optional heading; when present the cards use subordinate h3 headings.
@@ -16,9 +19,19 @@ pub struct FeatureGrid {
     pub features: Vec<Feature>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureCardStyle {
+    #[default]
+    Default,
+    Editorial,
+}
+
 /// A single feature card within a [`FeatureGrid`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Feature {
+    pub eyebrow: Option<String>,
+    pub id: Option<String>,
     /// Optional task-entry link, using the same CTA model as the hero.
     pub action: Option<FeatureAction>,
     /// Card heading (`<h2>`).
@@ -49,6 +62,8 @@ impl Feature {
     #[must_use]
     pub fn new(title: impl Into<String>, description: impl Into<String>) -> Self {
         Self {
+            eyebrow: None,
+            id: None,
             action: None,
             title: title.into(),
             description: description.into(),

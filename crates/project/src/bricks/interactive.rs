@@ -1,4 +1,4 @@
-pub(super) fn safe_url(url: &str, schemes: &[&str], relative: bool) -> bool {
+pub(crate) fn safe_url(url: &str, schemes: &[&str], relative: bool) -> bool {
     if url.is_empty()
         || url.starts_with("//")
         || url.contains('\\')

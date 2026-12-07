@@ -68,6 +68,14 @@ pub struct ThemeConfig {
     pub paper: Option<String>,
     #[serde(default)]
     pub surface: Option<String>,
+    pub surface_hover: Option<String>,
+    pub radius: Option<String>,
+    pub max_width: Option<String>,
+    pub hero_surface: Option<HeroSurfaceConfig>,
+    pub chrome_surface: Option<SurfaceConfig>,
+    pub mono_font_family: Option<String>,
+    pub mono_font_url: Option<String>,
+    pub mono_font_preset: Option<MonoFontPreset>,
     #[serde(default)]
     pub ink: Option<String>,
     #[serde(default)]
@@ -89,6 +97,78 @@ pub struct ThemeConfig {
     /// `style.css`, aliases `--pp-*` to `--tb-*` and shows a theme toggle.
     #[serde(default)]
     pub broker_css: Option<PathBuf>,
+}
+
+/// Optional color overrides scoped to the site chrome.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceConfig {
+    pub background: Option<String>,
+    pub surface: Option<String>,
+    pub surface_hover: Option<String>,
+    pub ink: Option<String>,
+    pub ink_soft: Option<String>,
+    pub line: Option<String>,
+    pub accent: Option<String>,
+    pub accent_soft: Option<String>,
+}
+
+impl SurfaceConfig {
+    pub(crate) fn colors(&self) -> [(&'static str, &Option<String>); 8] {
+        [
+            ("background", &self.background),
+            ("surface", &self.surface),
+            ("surface-hover", &self.surface_hover),
+            ("ink", &self.ink),
+            ("ink-soft", &self.ink_soft),
+            ("line", &self.line),
+            ("accent", &self.accent),
+            ("accent-soft", &self.accent_soft),
+        ]
+    }
+}
+
+/// Optional color and grid overrides scoped to an editorial hero.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HeroSurfaceConfig {
+    pub background: Option<String>,
+    pub surface: Option<String>,
+    pub surface_hover: Option<String>,
+    pub ink: Option<String>,
+    pub ink_soft: Option<String>,
+    pub line: Option<String>,
+    pub accent: Option<String>,
+    pub accent_soft: Option<String>,
+    pub accent_highlight: Option<String>,
+    pub accent_core: Option<String>,
+    pub grid_color: Option<String>,
+    pub grid_size: Option<String>,
+}
+
+impl HeroSurfaceConfig {
+    pub(crate) fn colors(&self) -> [(&'static str, &Option<String>); 11] {
+        [
+            ("background", &self.background),
+            ("surface", &self.surface),
+            ("surface-hover", &self.surface_hover),
+            ("ink", &self.ink),
+            ("ink-soft", &self.ink_soft),
+            ("line", &self.line),
+            ("accent", &self.accent),
+            ("accent-soft", &self.accent_soft),
+            ("accent-highlight", &self.accent_highlight),
+            ("accent-core", &self.accent_core),
+            ("grid-color", &self.grid_color),
+        ]
+    }
+}
+
+/// Built-in, locally served monospace font.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum MonoFontPreset {
+    IbmPlexMono,
 }
 
 /// Required site-wide metadata: title, description, base URL, and optional footer/person settings.
@@ -218,6 +298,11 @@ pub enum SectionConfig {
     #[cfg(feature = "brick-hero")]
     Hero {
         #[serde(default)]
+        layout: crate::bricks::hero::HeroLayout,
+        artwork_src: Option<String>,
+        #[serde(default)]
+        secondary_cta_style: crate::bricks::hero::SecondaryCtaStyle,
+        #[serde(default)]
         eyebrow: Option<String>,
         #[serde(default)]
         note: Option<String>,
@@ -241,6 +326,10 @@ pub enum SectionConfig {
     },
     #[cfg(feature = "brick-feature-grid")]
     FeatureGrid {
+        columns: Option<u8>,
+        show_index: Option<bool>,
+        #[serde(default)]
+        card_style: crate::bricks::feature_grid::FeatureCardStyle,
         #[serde(default)]
         eyebrow: Option<String>,
         #[serde(default)]

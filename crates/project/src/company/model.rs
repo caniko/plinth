@@ -12,6 +12,7 @@ pub struct CompanyProfile {
     #[serde(default = "default_language")]
     pub language: String,
     pub motion: Motion,
+    pub header: CompanyHeaderConfig,
 }
 
 impl Default for CompanyProfile {
@@ -24,8 +25,35 @@ impl Default for CompanyProfile {
             location: None,
             language: default_language(),
             motion: Motion::default(),
+            header: CompanyHeaderConfig::default(),
         }
     }
+}
+
+/// Opt-in navigation framing and responsive layout.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CompanyHeaderConfig {
+    pub sticky: bool,
+    pub translucent: bool,
+    pub height: Option<String>,
+    pub cta_style: HeaderCtaStyle,
+    pub mobile_breakpoint_px: Option<u16>,
+}
+
+impl CompanyHeaderConfig {
+    pub(crate) fn breakpoint(&self) -> u16 {
+        self.mobile_breakpoint_px
+            .unwrap_or(crate::render::DEFAULT_BREAKPOINT)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum HeaderCtaStyle {
+    #[default]
+    Solid,
+    Outline,
 }
 
 fn default_language() -> String {
@@ -40,6 +68,20 @@ pub struct Motion {
     pub enabled: bool,
     pub duration_secs: f64,
     pub intensity: f64,
+    pub parallax_factor: Option<f32>,
+}
+
+impl Motion {
+    pub(crate) fn is_enabled(&self) -> bool {
+        self.enabled && self.intensity > 0.0
+    }
+
+    #[cfg(feature = "brick-hero")]
+    pub(crate) fn uses_canvas(&self, hero: &crate::Hero) -> bool {
+        self.is_enabled()
+            && matches!(self.motif, MotionMotif::OrbitalCanvas)
+            && matches!(hero.layout, crate::bricks::hero::HeroLayout::Editorial)
+    }
 }
 
 impl Default for Motion {
@@ -49,6 +91,7 @@ impl Default for Motion {
             enabled: true,
             duration_secs: 32.0,
             intensity: 0.3,
+            parallax_factor: None,
         }
     }
 }
@@ -59,6 +102,7 @@ pub enum MotionMotif {
     #[default]
     Contour,
     Orbit,
+    OrbitalCanvas,
     Ribbon,
 }
 
@@ -67,6 +111,7 @@ impl MotionMotif {
         match self {
             Self::Contour => "contour",
             Self::Orbit => "orbit",
+            Self::OrbitalCanvas => "orbit",
             Self::Ribbon => "ribbon",
         }
     }

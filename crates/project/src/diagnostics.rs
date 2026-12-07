@@ -92,6 +92,27 @@ pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
             ));
         }
     }
+    validate_theme(site, &mut report);
+    for page in &site.pages {
+        #[cfg(feature = "brick-feature-grid")]
+        validate_feature_cards(site, page, &mut report);
+        #[cfg(feature = "brick-hero")]
+        for section in &page.sections {
+            match section {
+                crate::ProjectSection::Hero(hero)
+                    if hero.artwork_src.as_deref().is_some_and(|src| {
+                        !crate::bricks::interactive::safe_url(src, &["http", "https"], false)
+                    }) =>
+                {
+                    report.diagnostics.push(Diagnostic::error(
+                        "hero.artwork_src",
+                        "Hero artwork must use an HTTP(S) or root-relative URL.",
+                    ));
+                }
+                _ => {}
+            }
+        }
+    }
 
     #[cfg(feature = "brick-company")]
     crate::company::validate(site, &mut report);
@@ -140,6 +161,221 @@ pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
         #[cfg(feature = "brick-widget")]
         widgets,
     }
+}
+
+fn validate_theme(site: &ProjectSite, report: &mut DiagnosticReport) {
+    let theme = &site.theme;
+    let mut error = |field, message: &str| {
+        report.diagnostics.push(Diagnostic::error(
+            "project.theme",
+            format!("{field}: {message}"),
+        ));
+    };
+    for (field, value) in [("radius", &theme.radius), ("max_width", &theme.max_width)] {
+        if value.as_deref().is_some_and(|value| !css_length(value)) {
+            error(field, "expected a nonnegative CSS length.");
+        }
+    }
+    if theme
+        .surface_hover
+        .as_deref()
+        .is_some_and(|color| !css_color(color))
+    {
+        error("surface_hover", "expected a safe CSS color.");
+    }
+    if let Some(surface) = &theme.hero_surface {
+        if surface
+            .colors()
+            .iter()
+            .any(|(_, color)| color.as_deref().is_some_and(|color| !css_color(color)))
+        {
+            error("hero_surface", "expected safe CSS colors.");
+        }
+        if surface
+            .grid_size
+            .as_deref()
+            .is_some_and(|size| !css_length(size))
+        {
+            error(
+                "hero_surface",
+                "grid_size must be a nonnegative CSS length.",
+            );
+        }
+    }
+    if let Some(surface) = &theme.chrome_surface
+        && surface
+            .colors()
+            .iter()
+            .any(|(_, color)| color.as_deref().is_some_and(|color| !css_color(color)))
+    {
+        error("chrome_surface", "expected safe CSS colors.");
+    }
+    if theme.mono_font_family.is_some() != theme.mono_font_url.is_some() {
+        error(
+            "mono_font_family",
+            "configure mono_font_family and mono_font_url together.",
+        );
+    }
+    if theme.mono_font_preset.is_some()
+        && (theme.mono_font_family.is_some() || theme.mono_font_url.is_some())
+    {
+        error(
+            "mono_font_preset",
+            "cannot combine a preset with a custom mono font.",
+        );
+    }
+    if theme
+        .mono_font_family
+        .as_deref()
+        .is_some_and(|family| family.trim().is_empty() || family.chars().any(char::is_control))
+        || theme.mono_font_url.as_deref().is_some_and(|url| {
+            !crate::bricks::interactive::safe_url(url, &["http", "https"], false)
+        })
+    {
+        error(
+            "mono_font_family",
+            "expected a nonblank family and an HTTP(S) or root-relative font URL.",
+        );
+    }
+    if theme.mono_font_preset.is_some() {
+        let pages: Vec<_> = site.pages.iter().map(crate::Page::output_path).collect();
+        for (path, _) in crate::render::MONO_FONT_ASSETS {
+            for target in site
+                .assets
+                .iter()
+                .map(|asset| asset.target.as_str())
+                .chain(pages.iter().map(String::as_str))
+            {
+                if output_paths_overlap(path, target) {
+                    error(
+                        "mono_font_preset",
+                        &format!("colliding output paths: {path} and {target}."),
+                    );
+                }
+            }
+        }
+    }
+}
+
+pub(crate) fn css_length(value: &str) -> bool {
+    let value = value.trim();
+    let unit = value.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let number = &value[..value.len() - unit.len()];
+    number.parse::<f64>().is_ok_and(|n| {
+        n.is_finite()
+            && (n == 0.0 && unit.is_empty()
+                || matches!(
+                    unit,
+                    "px" | "rem" | "em" | "ch" | "vw" | "vh" | "vmin" | "vmax"
+                ))
+    })
+}
+
+// Permit CSS color syntax but not delimiters, comments, escapes, or resource URLs.
+pub(crate) fn css_color(value: &str) -> bool {
+    let value = value.trim();
+    if value.is_empty()
+        || !value
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"# -+.,%()/".contains(&c))
+    {
+        return false;
+    }
+    let mut depth = 0u32;
+    for part in value.split_inclusive(['(', ')']) {
+        if let Some(name) = part.strip_suffix('(') {
+            let function = name
+                .rsplit(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+                .next()
+                .unwrap_or("");
+            if !matches!(
+                function.to_ascii_lowercase().as_str(),
+                "rgb"
+                    | "rgba"
+                    | "hsl"
+                    | "hsla"
+                    | "hwb"
+                    | "lab"
+                    | "lch"
+                    | "oklab"
+                    | "oklch"
+                    | "color"
+                    | "color-mix"
+                    | "light-dark"
+                    | "var"
+                    | "calc"
+            ) {
+                return false;
+            }
+            depth += 1;
+        } else if part.ends_with(')') {
+            let Some(next) = depth.checked_sub(1) else {
+                return false;
+            };
+            depth = next;
+        }
+    }
+    depth == 0
+}
+
+#[cfg(feature = "brick-feature-grid")]
+fn validate_feature_cards(_site: &ProjectSite, page: &crate::Page, report: &mut DiagnosticReport) {
+    #[cfg(feature = "brick-company")]
+    let company = _site.company.is_some();
+    #[cfg(not(feature = "brick-company"))]
+    let company = false;
+    let mut ids = std::collections::HashSet::from(RESERVED_IDS);
+    if !company {
+        ids.extend(page.sections.iter().filter_map(crate::ProjectSection::id));
+    }
+    for section in &page.sections {
+        #[allow(irrefutable_let_patterns)]
+        let crate::ProjectSection::FeatureGrid(grid) = section else {
+            continue;
+        };
+        if grid
+            .columns
+            .is_some_and(|columns| !(1..=4).contains(&columns))
+        {
+            report.diagnostics.push(Diagnostic::error(
+                "feature_grid.columns",
+                format!("Expected 1 to 4 columns on {}.", page.slug),
+            ));
+        }
+        for action in grid.features.iter().filter_map(|card| card.action.as_ref()) {
+            if !safe_action_href(&action.href) {
+                report.diagnostics.push(Diagnostic::error(
+                    "feature_grid.action",
+                    format!(
+                        "Unsupported feature action URL on {}: {}",
+                        page.slug, action.href
+                    ),
+                ));
+            }
+        }
+        if !company {
+            for id in grid.features.iter().filter_map(|card| card.id.as_deref()) {
+                if !identifier(id) || !ids.insert(id) {
+                    report.diagnostics.push(Diagnostic::error(
+                        "feature_grid.id",
+                        format!("Invalid or duplicate page ID on {}: {id}", page.slug),
+                    ));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "brick-feature-grid")]
+fn safe_action_href(href: &str) -> bool {
+    let href = href.trim();
+    if href.is_empty() || href.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    if href.starts_with("mailto:") || href.starts_with("tel:") {
+        return true;
+    }
+    crate::bricks::interactive::safe_url(href, &["http", "https"], true)
 }
 
 #[cfg(feature = "brick-widget")]
@@ -228,6 +464,7 @@ fn unsafe_output_path(path: &str) -> bool {
 
 #[cfg(any(
     feature = "brick-company",
+    feature = "brick-feature-grid",
     feature = "brick-widget",
     feature = "brick-nexus-highlights"
 ))]
@@ -235,6 +472,7 @@ pub(crate) const RESERVED_IDS: [&str; 2] = ["main-content", "company-navigation"
 
 #[cfg(any(
     feature = "brick-company",
+    feature = "brick-feature-grid",
     feature = "brick-widget",
     feature = "brick-nexus-highlights"
 ))]
@@ -245,11 +483,6 @@ pub(crate) fn identifier(text: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
-#[cfg(any(
-    feature = "brick-company",
-    feature = "brick-widget",
-    feature = "brick-nexus-highlights"
-))]
 pub(crate) fn output_paths_overlap(path: &str, other: &str) -> bool {
     // Either path can be a prefix; zip stops at the end of the shorter one.
     output_components(path)

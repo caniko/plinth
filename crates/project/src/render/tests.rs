@@ -719,7 +719,7 @@ fn stylesheet_carries_display_size_minimal_rules_and_scroll_sequence() {
         ".pp-minimal .nav-brand::before { content: none; }",
         ".pp-minimal .screenshot-slot {",
         "counter(pp-step, decimal-leading-zero)",
-        "--pc-width: 1200px;",
+        "--pc-width: var(--pp-max-width, 1200px);",
         "max-height: min(60vh, 33rem);",
         "grid-template-columns: minmax(0, 1fr) fit-content(55%);",
     ] {

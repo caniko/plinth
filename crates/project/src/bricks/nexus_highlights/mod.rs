@@ -18,6 +18,9 @@ impl super::ProjectBrick for NexusHighlightsBrick {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NexusHighlights {
+    #[serde(default)]
+    pub layout: NexusLayout,
+    pub badge: Option<String>,
     #[serde(default = "default_id")]
     pub id: String,
     pub eyebrow: Option<String>,
@@ -33,6 +36,14 @@ pub struct NexusHighlights {
     pub fallback_href: Option<String>,
     pub fallback_label: Option<String>,
     pub pending_note: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum NexusLayout {
+    #[default]
+    Panel,
+    Banner,
 }
 
 fn default_id() -> String {
@@ -99,11 +110,10 @@ impl NexusHighlights {
 }
 
 pub(crate) fn render(section: &NexusHighlights) -> String {
-    let heading = section_heading(
-        section.eyebrow.as_deref(),
-        section.heading.as_deref().unwrap_or(""),
-        section.intro.as_deref().unwrap_or(""),
-    );
+    let banner = section.layout == NexusLayout::Banner;
+    let eyebrow = section.eyebrow.as_deref();
+    let title = section.heading.as_deref().unwrap_or("");
+    let intro = section.intro.as_deref().unwrap_or("");
     let note = section
         .pending_note
         .as_deref()
@@ -112,14 +122,37 @@ pub(crate) fn render(section: &NexusHighlights) -> String {
         .fallback_href
         .as_deref()
         .map_or_else(String::new, |href| {
+            let href = escape_attr(href);
+            let label = escape_text(section.fallback_label.as_deref().unwrap_or("Visit Nexus"));
+            if banner {
+                format!("<a class=\"pp-editorial-link\" href=\"{href}\">{label} <span aria-hidden=\"true\">→</span></a>")
+            } else {
+                format!("<p><a href=\"{href}\">{label}</a></p>")
+            }
+        });
+    let (modifier, heading, link) = if banner {
+        let badge = section.badge.as_deref().map_or_else(String::new, |badge| {
             format!(
-                "<p><a href=\"{}\">{}</a></p>",
-                escape_attr(href),
-                escape_text(section.fallback_label.as_deref().unwrap_or("Visit Nexus"))
+                "<span class=\"pp-nexus-badge\">{}</span>",
+                escape_text(badge)
             )
         });
+        let heading = section_heading(eyebrow, title, "");
+        let intro = if intro.is_empty() {
+            String::new()
+        } else {
+            format!("<p class=\"pp-nexus-intro\">{}</p>", escape_text(intro))
+        };
+        (
+            " pp-nexus-banner",
+            format!("<div class=\"pp-nexus-banner-head\">{badge}{heading}</div>{intro}{link}"),
+            String::new(),
+        )
+    } else {
+        ("", section_heading(eyebrow, title, intro), link)
+    };
     format!(
-        "<section id=\"{}\" class=\"pp-section pp-nexus-section\">{heading}\
+        "<section id=\"{}\" class=\"pp-section pp-nexus-section{modifier}\">{heading}\
          <div class=\"pp-nexus-highlights\" data-plinth-nexus-highlights data-endpoint=\"{}\" \
          data-ws-endpoint=\"{}\" data-snapshot-url=\"{}\" data-track=\"{}\" data-max-items=\"{}\" \
          tabindex=\"0\" role=\"region\" aria-label=\"Public highlights\">\

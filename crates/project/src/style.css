@@ -118,7 +118,7 @@
   }
 
   .nav-inner {
-    max-width: 1200px;
+    max-width: var(--pp-max-width, 1200px);
     margin: 0 auto;
     padding: .75rem 1.5rem;
     display: flex;
@@ -205,7 +205,7 @@
   .btn {
     display: inline-block;
     padding: .75rem 1.5rem;
-    border-radius: 6px;
+    border-radius: var(--pp-radius, 6px);
     font-weight: 600;
   }
 
@@ -228,7 +228,7 @@
   .audience-grid,
   .project-grid,
   .trust-panel {
-    max-width: 1200px;
+    max-width: var(--pp-max-width, 1200px);
     margin: 0 auto;
     padding: 2rem clamp(1.5rem, 4vw, 3rem) 4rem;
     width: 100%;
@@ -266,7 +266,7 @@
     overflow-wrap: anywhere;
     background: var(--pp-surface, #161b22);
     border: 1px solid var(--pp-line, #30363d);
-    border-radius: 8px;
+    border-radius: var(--pp-radius, 8px);
     padding: 1.5rem;
   }
 
@@ -523,7 +523,7 @@
   }
 
   .footer-inner {
-    max-width: 1200px;
+    max-width: var(--pp-max-width, 1200px);
     margin: 0 auto;
     display: flex;
     justify-content: space-between;
@@ -1339,11 +1339,11 @@
    the only user of the `display` size. */
 @layer minimal {
   .pp-minimal {
-    --pp-radius: 6px;
+    --pp-minimal-radius: var(--pp-radius, 6px);
     --pp-space: 4px;
     --pp-display: 40px;
     /* One container for nav, hero, sections and footer. */
-    --pc-width: 1200px;
+    --pc-width: var(--pp-max-width, 1200px);
     --pc-pad: clamp(1rem, 4vw, 2.5rem);
     /* Shared primitives read the same semantic roles as the page chrome. */
     --tartan-focus: var(--pp-focus, var(--pp-accent));
@@ -1378,7 +1378,7 @@
     .image-lightbox-panel img, .prose code, .prose pre, .prose img,
     .prose table, .landing-content pre, .theme-toggle
   ) {
-    border-radius: var(--pp-radius);
+    border-radius: var(--pp-minimal-radius);
   }
 
   .pp-minimal :is(.feature-card, .audience-card, .project-card, .workflow-step, .install-route, .person-card) {
@@ -1451,7 +1451,7 @@
     height: calc(var(--pp-space) * 6);
     padding: 0;
     border: 0;
-    border-radius: calc(var(--pp-radius) - 2px);
+    border-radius: max(0px, calc(var(--pp-minimal-radius) - 2px));
     background: transparent;
     color: inherit;
     cursor: pointer;

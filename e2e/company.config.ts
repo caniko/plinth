@@ -17,7 +17,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH || undefined },
   },
   projects: [
-    { name: "desktop", testMatch: "company.spec.ts", use: { viewport: { width: 1440, height: 900 } } },
+    { name: "desktop", testMatch: ["company.spec.ts", "company-editorial.spec.ts"], use: { viewport: { width: 1440, height: 900 } } },
     { name: "mobile", testMatch: "company.spec.ts", use: { viewport: { width: 390, height: 844 } } },
     // The plinth-progress page is a static file; the spec builds it itself.
     { name: "progress", testMatch: "progress.spec.ts", use: { viewport: { width: 390, height: 844 } } },
@@ -39,5 +39,6 @@ export default defineConfig({
     { command: command("vector", 1123), url: "http://127.0.0.1:1123", timeout: 120_000 },
     { command: command("ribbon", 1124), url: "http://127.0.0.1:1124", timeout: 120_000 },
     { command: command("mixed", 1125), url: "http://127.0.0.1:1125", timeout: 120_000 },
+    { command: command("editorial", 1126), url: "http://127.0.0.1:1126", timeout: 120_000 },
   ],
 });

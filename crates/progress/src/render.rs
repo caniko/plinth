@@ -25,10 +25,20 @@ pub fn render(progress: &Progress, theme: &ProjectTheme) -> String {
         "content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\n"
     ));
     let _ = writeln!(html, "<title>{}</title>", escape_text(&progress.title));
+    let mut offline_theme = theme.clone();
+    offline_theme.font_url = None;
+    offline_theme.mono_font_family = None;
+    offline_theme.mono_font_url = None;
+    offline_theme.mono_font_preset = None;
+    offline_theme.surface_hover = None;
+    offline_theme.radius = None;
+    offline_theme.max_width = None;
+    offline_theme.hero_surface = None;
+    offline_theme.chrome_surface = None;
     let _ = writeln!(
         html,
         "<style>\n{}{}</style>\n</head>\n<body>\n<main class=\"page\">",
-        theme_styles(theme),
+        theme_styles(&offline_theme),
         STYLE
     );
 

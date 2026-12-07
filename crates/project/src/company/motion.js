@@ -1,9 +1,32 @@
 (() => {
   const root = document.body;
-  if (!root.classList.contains("company-site")) return;
+  const menu = root.querySelector(".company-menu");
+  const navigation = root.querySelector(".company-nav-links");
+  if (!menu || !navigation) return;
+  const wide = matchMedia(`(min-width: ${root.dataset.navBreakpoint}px)`);
+  let open = false;
+  function updateMenu() {
+    menu.hidden = wide.matches;
+    navigation.hidden = !wide.matches && !open;
+    menu.setAttribute("aria-expanded", String(!wide.matches && open));
+    menu.textContent = open ? "Close" : "Menu";
+  }
+  menu.addEventListener("click", () => { open = !open; updateMenu(); });
+  navigation.addEventListener("click", event => {
+    if (event.target.closest("a") && open) { open = false; updateMenu(); }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && open) { open = false; updateMenu(); menu.focus(); }
+  });
+  wide.addEventListener("change", () => { open = false; updateMenu(); });
+  updateMenu();
+  root.dataset.companyReady = "true";
+})();
+
+(() => {
+  const root = document.body;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const narrow = matchMedia("(max-width: 760px)");
-  const controls = [...document.querySelectorAll(".company-motion-toggle")];
+  const controls = document.querySelectorAll(".company-hero:not(.hero--editorial) .company-motion-toggle");
   let paused = false;
   function updateMotion() {
     const state = root.dataset.motionEnabled !== "true" ? "off" : reduced.matches ? "reduced" : paused ? "paused" : document.hidden ? "hidden" : "playing";
@@ -20,23 +43,4 @@
   reduced.addEventListener("change", updateMotion);
   document.addEventListener("visibilitychange", updateMotion);
   updateMotion();
-
-  const menu = document.querySelector(".company-menu");
-  const navigation = document.querySelector(".company-nav-links");
-  let open = false;
-  function updateMenu() {
-    if (!menu || !navigation) return;
-    menu.hidden = !narrow.matches;
-    navigation.hidden = narrow.matches && !open;
-    menu.setAttribute("aria-expanded", String(narrow.matches && open));
-    menu.textContent = open && narrow.matches ? "Close" : "Menu";
-  }
-  menu?.addEventListener("click", () => { open = !open; updateMenu(); });
-  navigation?.addEventListener("click", event => { if (event.target.closest("a") && narrow.matches) { open = false; updateMenu(); } });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && open) { open = false; updateMenu(); menu?.focus(); }
-  });
-  narrow.addEventListener("change", () => { open = false; updateMenu(); });
-  updateMenu();
-  root.dataset.companyReady = "true";
 })();

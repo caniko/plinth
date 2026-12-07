@@ -118,6 +118,14 @@ pub struct ProjectTheme {
     pub paper: Option<String>,
     /// `--pp-surface` — card / surface background colour.
     pub surface: Option<String>,
+    pub surface_hover: Option<String>,
+    pub radius: Option<String>,
+    pub max_width: Option<String>,
+    pub hero_surface: Option<crate::HeroSurfaceConfig>,
+    pub chrome_surface: Option<crate::SurfaceConfig>,
+    pub mono_font_family: Option<String>,
+    pub mono_font_url: Option<String>,
+    pub mono_font_preset: Option<crate::MonoFontPreset>,
     /// `--pp-ink` — primary text colour.
     pub ink: Option<String>,
     /// `--pp-ink-soft` — secondary / muted text colour.
@@ -293,6 +301,7 @@ impl ProjectSection {
 
     #[cfg(any(
         feature = "brick-company",
+        feature = "brick-feature-grid",
         feature = "brick-widget",
         feature = "brick-nexus-highlights"
     ))]

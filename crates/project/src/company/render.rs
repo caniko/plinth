@@ -2,6 +2,11 @@ use super::CompanySection;
 #[cfg(feature = "brick-hero")]
 use super::MotionMotif;
 use super::TeamLayout;
+#[cfg(feature = "brick-hero")]
+use crate::bricks::hero::{
+    HeroLayout, SecondaryCtaStyle,
+    render::{editorial_art, title_lines},
+};
 use crate::render::{escape_attr, escape_text, external_attrs};
 use crate::{Page, ProjectSection, ProjectSite};
 
@@ -55,6 +60,10 @@ pub(crate) fn metadata(site: &ProjectSite, page: &Page, url: &str) -> String {
         ));
     }
     head.push_str("<script src=\"/company.js\" defer></script>");
+    #[cfg(feature = "brick-hero")]
+    if has_orbital_hero(company, page) {
+        head.push_str("<script type=\"module\" src=\"/orbital.mjs\"></script>");
+    }
     head
 }
 
@@ -77,6 +86,21 @@ pub(crate) fn navigation(site: &ProjectSite, page: &Page) -> String {
         .company
         .as_ref()
         .expect("company renderer requires a profile");
+    let sticky = if company.header.sticky {
+        " company-header--sticky"
+    } else {
+        ""
+    };
+    let translucent = if company.header.translucent {
+        " company-header--translucent"
+    } else {
+        ""
+    };
+    let outline = if company.header.cta_style == super::HeaderCtaStyle::Outline {
+        " company-header--outline"
+    } else {
+        ""
+    };
     let logo = company.logo_src.as_ref().map_or_else(String::new, |src| {
         format!(
             "<img src=\"{}\" alt=\"\" class=\"company-logo\">",
@@ -101,7 +125,7 @@ pub(crate) fn navigation(site: &ProjectSite, page: &Page) -> String {
         })
         .collect::<String>();
     format!(
-        "<a class=\"company-skip\" href=\"#main-content\">Skip to content</a><header class=\"company-header\"><nav class=\"company-nav\" aria-label=\"Main navigation\"><a class=\"company-brand\" href=\"{}\">{logo}{}</a><button type=\"button\" class=\"company-menu\" aria-controls=\"company-navigation\" aria-expanded=\"false\" hidden>Menu</button><div class=\"company-nav-links\" id=\"company-navigation\">{links}</div></nav></header>",
+        "<a class=\"company-skip\" href=\"#main-content\">Skip to content</a><header class=\"company-header{sticky}{translucent}{outline}\"><nav class=\"company-nav\" aria-label=\"Main navigation\"><a class=\"company-brand\" href=\"{}\">{logo}{}</a><button type=\"button\" class=\"company-menu\" aria-controls=\"company-navigation\" aria-expanded=\"false\" hidden>Menu</button><div class=\"company-nav-links\" id=\"company-navigation\">{links}</div></nav></header>",
         escape_attr(if site.base_url.is_empty() {
             "/"
         } else {
@@ -154,6 +178,13 @@ pub(crate) fn has_content(site: &ProjectSite, section: &CompanySection) -> bool 
 }
 
 #[cfg(feature = "brick-hero")]
+pub(crate) fn has_orbital_hero(company: &super::CompanyProfile, page: &Page) -> bool {
+    page.sections.iter().any(
+        |section| matches!(section, ProjectSection::Hero(hero) if company.motion.uses_canvas(hero)),
+    )
+}
+
+#[cfg(feature = "brick-hero")]
 pub(crate) fn hero(site: &ProjectSite, page: &Page, hero: &crate::Hero) -> String {
     let company = site
         .company
@@ -171,6 +202,8 @@ pub(crate) fn hero(site: &ProjectSite, page: &Page, hero: &crate::Hero) -> Strin
                 "<a class=\"company-action{}\" href=\"{}\">{}</a>",
                 if cta.primary {
                     " company-action-primary"
+                } else if hero.secondary_cta_style == SecondaryCtaStyle::Underline {
+                    " company-action-underline"
                 } else {
                     ""
                 },
@@ -191,7 +224,13 @@ pub(crate) fn hero(site: &ProjectSite, page: &Page, hero: &crate::Hero) -> Strin
         .location
         .as_ref()
         .map_or_else(String::new, |s| escape_text(s));
-    let control = if company.motion.enabled && company.motion.intensity > 0.0 {
+    let editorial = hero.layout == HeroLayout::Editorial;
+    let canvas = company.motion.uses_canvas(hero);
+    let control = if if editorial {
+        canvas
+    } else {
+        company.motion.is_enabled()
+    } {
         "<button class=\"company-motion-toggle\" type=\"button\" aria-pressed=\"false\" hidden>Pause motion <span aria-hidden=\"true\">Ⅱ</span></button>"
     } else {
         ""
@@ -199,13 +238,36 @@ pub(crate) fn hero(site: &ProjectSite, page: &Page, hero: &crate::Hero) -> Strin
     let note = hero.note.as_ref().map_or_else(String::new, |s| {
         format!("<p class=\"company-hero-note\">{}</p>", escape_text(s))
     });
-    format!(
-        "<section class=\"company-hero\" aria-label=\"Introduction\"><div class=\"company-hero-copy\">{eyebrow}<h1>{}</h1><p class=\"company-tagline\">{}</p>{subtitle}<div class=\"company-actions\">{ctas}</div>{note}</div><div class=\"company-art company-art-{}\" aria-hidden=\"true\">{}</div><div class=\"company-hero-meta\"><p>{location}</p>{control}</div></section>",
-        escape_text(&hero.title),
-        escape_text(&hero.tagline),
-        company.motion.motif.name(),
-        artwork(company.motion.motif)
-    )
+    let title = if editorial {
+        title_lines(&hero.title)
+    } else {
+        escape_text(&hero.title)
+    };
+    let tagline = escape_text(&hero.tagline);
+    let copy = format!(
+        "<div class=\"company-hero-copy\">{eyebrow}<h1>{title}</h1><p class=\"company-tagline\">{tagline}</p>{subtitle}<div class=\"company-actions\">{ctas}</div>{note}</div>"
+    );
+    let meta = format!("<div class=\"company-hero-meta\"><p>{location}</p>{control}</div>");
+    if editorial {
+        let canvas = if canvas {
+            format!(
+                "<canvas class=\"company-orbital-canvas\" aria-hidden=\"true\" data-parallax-factor=\"{}\"></canvas>",
+                company.motion.parallax_factor.unwrap_or(0.0)
+            )
+        } else {
+            String::new()
+        };
+        let art = editorial_art(hero, &canvas);
+        format!(
+            "<section class=\"company-hero hero--editorial\" aria-label=\"Introduction\">{art}<div class=\"pp-editorial-hero-inner\">{copy}{meta}</div></section>"
+        )
+    } else {
+        format!(
+            "<section class=\"company-hero\" aria-label=\"Introduction\">{copy}<div class=\"company-art company-art-{}\" aria-hidden=\"true\">{}</div>{meta}</section>",
+            company.motion.motif.name(),
+            artwork(company.motion.motif)
+        )
+    }
 }
 
 #[cfg(feature = "brick-hero")]
@@ -220,7 +282,7 @@ fn artwork(motif: MotionMotif) -> String {
                 body.push_str(&format!("<ellipse cx=\"260\" cy=\"260\" rx=\"{rx}\" ry=\"{ry}\" transform=\"rotate({angle} 260 260)\"/>"));
             }
         }
-        MotionMotif::Orbit => {
+        MotionMotif::Orbit | MotionMotif::OrbitalCanvas => {
             for i in 0..9 {
                 body.push_str(&format!("<ellipse cx=\"260\" cy=\"260\" rx=\"{}\" ry=\"{}\" transform=\"rotate({} 260 260)\"/>", 90 + i * 16, 44 + i * 9, i * 20));
             }
