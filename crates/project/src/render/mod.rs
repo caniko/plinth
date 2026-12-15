@@ -8,6 +8,7 @@ use thiserror::Error;
 use crate::diagnostics::check_site;
 use crate::{DiagnosticReport, Page, ProjectSection, ProjectSite, ProjectTheme};
 
+pub(crate) mod family;
 mod html;
 #[cfg(test)]
 mod tests;
@@ -149,7 +150,11 @@ pub fn render_static(site: &ProjectSite, options: &RenderOptions) -> Result<(), 
     if site.company.is_some() {
         write_file(
             &options.output_dir.join("company.js"),
-            include_str!("../company/motion.js"),
+            concat!(
+                include_str!("menu.js"),
+                "\n",
+                include_str!("../company/motion.js")
+            ),
         )?;
         if site.theme.font_url.as_deref() == Some(crate::company::FONT_URL) {
             let path = options
@@ -355,7 +360,7 @@ fn canonical_domain(site: &ProjectSite) -> Option<&str> {
 
 /// Absolute origin for machine-readable files: the canonical domain when set,
 /// otherwise an absolute `base_url`. Falls back to path-only URLs.
-fn site_origin(site: &ProjectSite) -> Option<String> {
+pub(crate) fn site_origin(site: &ProjectSite) -> Option<String> {
     if let Some(domain) = canonical_domain(site) {
         return Some(format!("https://{}", domain.trim_matches('/')));
     }
@@ -594,12 +599,15 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
 
     let broker = site.theme.broker_css.is_some();
     let mut body = String::new();
-    body.push_str(&render_nav(site));
+    body.push_str(&render_nav(site, page));
     body.push_str("<main>");
     body.push_str(main);
     body.push_str("</main>");
     body.push_str(&render_footer(site, page));
     body.push_str(&scripts);
+    if site.family.is_some() {
+        body.push_str(concat!("<script>", include_str!("menu.js"), "</script>"));
+    }
     body.push_str(interaction_script());
     if body.contains("data-platforms=") {
         body.push_str(PLATFORM_SCRIPT);
@@ -671,7 +679,24 @@ fn render_document(site: &ProjectSite, page: &Page, main: &str, options: &Render
     )
 }
 
-fn render_nav(site: &ProjectSite) -> String {
+fn render_nav(site: &ProjectSite, page: &Page) -> String {
+    let toggle = if site.theme.broker_css.is_some() {
+        THEME_TOGGLE_BUTTON
+    } else {
+        ""
+    };
+    let href = escape_attr(if site.base_url.is_empty() {
+        "/"
+    } else {
+        &site.base_url
+    });
+    let title = escape_text(&site.title);
+    if let Some(family) = &site.family {
+        let links = family::navigation(site, page, family, toggle);
+        return format!(
+            "<nav class=\"top-nav\" aria-label=\"Main navigation\" data-nav-breakpoint=\"{DEFAULT_BREAKPOINT}\"><div class=\"nav-inner pp-family-bar\"><a href=\"{href}\" class=\"nav-brand\">{title}</a>{links}</div></nav>"
+        );
+    }
     let links = site
         .nav
         .iter()
@@ -688,34 +713,34 @@ fn render_nav(site: &ProjectSite) -> String {
             )
         })
         .collect::<String>();
-    let toggle = if site.theme.broker_css.is_some() {
-        THEME_TOGGLE_BUTTON
-    } else {
-        ""
-    };
     format!(
-        "<nav class=\"top-nav\"><div class=\"nav-inner\"><a href=\"{}\" class=\"nav-brand\">{}</a><div class=\"nav-links\">{}{}</div></div></nav>",
-        escape_attr(if site.base_url.is_empty() {
-            "/"
-        } else {
-            &site.base_url
-        }),
-        escape_text(&site.title),
-        links,
-        toggle
+        "<nav class=\"top-nav\"><div class=\"nav-inner\"><a href=\"{href}\" class=\"nav-brand\">{title}</a><div class=\"nav-links\">{links}{toggle}</div></div></nav>"
     )
 }
 
-fn render_footer(site: &ProjectSite, _page: &Page) -> String {
+fn empty_anchor(_site: &ProjectSite, _page: &Page, _href: &str) -> bool {
+    #[cfg(feature = "brick-company")]
+    if _site.company.is_some() {
+        return crate::company::render::empty_anchor(_site, _page, _href);
+    }
+    false
+}
+
+fn render_footer(site: &ProjectSite, page: &Page) -> String {
+    let origin = site.family.as_ref().and_then(|_| family::origin(site));
+    let (directory, destinations) = site
+        .family
+        .as_ref()
+        .map_or_else(Default::default, |family| {
+            family::directory(site, page, family, origin.as_deref())
+        });
     let links = site
         .footer_links
         .iter()
-        .filter(|_link| {
-            #[cfg(feature = "brick-company")]
-            if site.company.is_some() {
-                return !crate::company::render::empty_anchor(site, _page, &_link.href);
-            }
-            true
+        .filter(|link| {
+            !empty_anchor(site, page, &link.href)
+                && (destinations.is_empty()
+                    || !destinations.contains(&family::destination(origin.as_deref(), &link.href)))
         })
         .map(|link| {
             format!(
@@ -734,7 +759,7 @@ fn render_footer(site: &ProjectSite, _page: &Page) -> String {
         )
     });
     format!(
-        "<footer class=\"site-footer\"><div class=\"footer-inner\"><div><p>{}</p>{}</div><div class=\"footer-links\">{}</div></div></footer>",
+        "<footer class=\"site-footer\">{directory}<div class=\"footer-inner\"><div><p>{}</p>{}</div><div class=\"footer-links\">{}</div></div></footer>",
         escape_text(&site.footer_note),
         attribution,
         links
@@ -1025,6 +1050,21 @@ fn stylesheet(site: &ProjectSite) -> String {
         &format!("(min-width: {breakpoint}px)"),
     ));
     css.push_str(blog_styles(site));
+    if site.family.is_some() {
+        css.push_str(
+            &include_str!("family.css")
+                .replace("(width < 760px)", &format!("(width < {breakpoint}px)")),
+        );
+    }
+    #[cfg(feature = "brick-hero")]
+    if site
+        .pages
+        .iter()
+        .flat_map(|page| &page.sections)
+        .any(|section| matches!(section, ProjectSection::Hero(hero) if !hero.frames.is_empty()))
+    {
+        css.push_str(include_str!("../bricks/hero/frames.css"));
+    }
     #[cfg(feature = "brick-company")]
     let project = site.company.is_none();
     #[cfg(not(feature = "brick-company"))]

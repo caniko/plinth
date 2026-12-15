@@ -1,0 +1,81 @@
+[site]
+title = "Folio"
+description = "Two constructions drawn from a single ellipse."
+canonical_domain = "folio.example.org"
+footer_note = "Folio · A geometric study"
+
+[family]
+name = "Meridian"
+href = "https://meridian.example.org/"
+mark_src = "/mark.svg"
+links = [
+  { label = "Index", href = "https://meridian.example.org/index-of-works/" },
+  { label = "Folio", href = "https://folio.example.org/" },
+  { label = "Drawings", href = "/drawings/" },
+]
+
+[theme]
+paper = "#f6f5ee"
+surface = "#e2eae5"
+ink = "#102935"
+ink_soft = "#415560"
+line = "#95a49e"
+accent = "#105451"
+radius = "0px"
+mono_font_preset = "ibm-plex-mono"
+
+[[assets]]
+source = "mark.svg"
+target = "/mark.svg"
+[[assets]]
+source = "rotate.svg"
+target = "/rotate.svg"
+[[assets]]
+source = "translate.svg"
+target = "/translate.svg"
+
+[[nav]]
+label = "Drawings"
+href = "/drawings/"
+[[nav]]
+label = "Open SVG"
+href = "/rotate.svg"
+primary = true
+[[footer_links]]
+label = "Drawing archive"
+href = "https://folio.example.org/drawings"
+
+[[pages]]
+slug = "index"
+title = "A single ellipse"
+[[pages.sections]]
+type = "hero"
+layout = "editorial"
+eyebrow = "Plate 01 / Geometry"
+title = "One ellipse,\ntwo patterns."
+tagline = "Start with a single curve. Move it around a point or along a line and watch the space between copies change."
+subtitle = ""
+ctas = [{label = "View drawings", href = "/drawings/", primary = true}]
+
+[[pages.sections.frames]]
+label = "Rotate"
+src = "/rotate.svg"
+alt = "A ring of overlapping ellipses around a fixed centre"
+caption = "The centre stays put. Each copy turns by ten degrees."
+action = { label = "Open rotation drawing", href = "/rotate.svg" }
+[[pages.sections.frames]]
+label = "Translate"
+src = "/translate.svg"
+alt = "A row of tilted ellipses spaced equally along a horizontal axis"
+caption = "The angle stays fixed. Each copy moves the same distance to the right."
+action = { label = "Open translation drawing", href = "/translate.svg" }
+
+[[pages]]
+slug = "drawings"
+title = "Drawings"
+[[pages.sections]]
+type = "hero"
+title = "Drawings"
+tagline = "Open a full-size vector drawing."
+subtitle = ""
+ctas = [{label = "Rotate", href = "/rotate.svg"}, {label = "Translate", href = "/translate.svg"}]

@@ -31,6 +31,17 @@ impl Cta {
     }
 }
 
+/// A full-size local image, its selector label and the evidence it illustrates.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeroFrame {
+    pub label: String,
+    pub src: String,
+    pub alt: String,
+    pub caption: String,
+    pub action: Option<crate::SiteLink>,
+}
+
 /// Model for the page hero section.
 ///
 /// Rendered as `<section class="hero">` with optional logo,
@@ -40,6 +51,8 @@ pub struct Hero {
     pub layout: HeroLayout,
     /// Decorative artwork URL for the editorial layout.
     pub artwork_src: Option<String>,
+    /// Selectable figures instead of a single preview or decorative artwork.
+    pub frames: Vec<HeroFrame>,
     pub secondary_cta_style: SecondaryCtaStyle,
     /// Optional short category label above the heading.
     pub eyebrow: Option<String>,

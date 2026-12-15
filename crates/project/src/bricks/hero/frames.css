@@ -1,0 +1,93 @@
+@layer editorial {
+  .hero--frames {
+    display: block;
+    max-width: none;
+    text-align: start;
+    padding-block: clamp(2rem, 6vw, 5rem);
+    overflow-wrap: anywhere;
+  }
+  .hero--frames .hero-copy { display: block; min-width: 0; }
+  .hero--frames .company-hero-copy { align-self: center; }
+  .hero--frames h1 { margin-top: 0; line-height: 1.08; font-size: clamp(2.35rem, 4.65vw, 4rem); text-wrap: balance; }
+  .hero--frames :is(.hero-logo, .subtitle) { margin-inline: 0; }
+  .hero--frames :is(.company-eyebrow, .hero-eyebrow) { margin-block-end: .75rem; }
+  .hero--frames :is(.hero-actions, .company-actions):not(:empty) { margin-block-start: 1.5rem; justify-content: start; }
+  .hero.hero--frames { padding-inline: 1.25rem; }
+  .pp-frames-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    max-width: var(--pp-max-width, 1200px);
+    margin-inline: auto;
+    gap: 2rem 1.5rem;
+  }
+  @media (min-width: 900px) {
+    .pp-frames-inner { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    .pp-frames-inner > :first-child { padding-inline-end: 1.5rem; }
+    /* A static index can span several screens. Keep its title with the first figure. */
+    .pp-frames-inner:not(:has(.pp-frame-controls)) > :first-child {
+      align-self: start;
+      padding-block-start: clamp(2rem, 7vw, 7.5rem);
+    }
+  }
+  [data-plinth-frames] { min-width: 0; color: var(--pp-ink, #e6edf3); }
+  [data-plinth-frames] [role="status"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [data-plinth-frames] figure { margin: 0; }
+  [data-plinth-frames] figure + figure { margin-block-start: 2rem; }
+  [data-plinth-frames] .pp-frame-controls ~ figure { margin-block-start: 0; }
+  .pp-frame-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    border-block-start: 1px solid var(--pp-line, #30363d);
+  }
+  .pp-frame-controls button {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 48px;
+    padding: .5rem 0;
+    max-width: 100%;
+    cursor: pointer;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 500 .875rem/1.35 var(--pp-font-mono, ui-monospace, monospace);
+  }
+  .pp-frame-controls button::before {
+    content: "";
+    flex: none;
+    width: .55rem;
+    height: .55rem;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+  }
+  .pp-frame-controls button[aria-pressed="true"]::before { background: var(--pp-accent, #58a6ff); border-color: transparent; }
+  .pp-frame-controls button:is([aria-pressed="true"], :hover) { text-decoration: underline; text-underline-offset: .3em; }
+  .pp-frame-media {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: var(--pp-frame-ratio, 16/9);
+    overflow: hidden;
+    background: var(--pp-surface, #161b22);
+    color: inherit;
+    cursor: zoom-in;
+  }
+  .pp-frame-media:not(:has(img)) { padding: 1.5rem; line-height: 1.55; }
+  .pp-frame-media img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  [data-plinth-frames] figcaption { display: grid; gap: .5rem; padding-block-start: 1rem; }
+  [data-plinth-frames] figcaption p { margin: 0; line-height: 1.55; max-width: 65ch; }
+  .pp-frame-controls ~ figure figcaption strong { display: none; }
+  .pp-frame-action { display: inline-flex; align-items: center; min-height: 48px; justify-self: start; color: inherit; text-decoration: underline; text-underline-offset: .3em; font-weight: 600; }
+  .pp-frame-action::after { content: ""; width: .5em; height: .5em; border-block-start: .12em solid; border-inline-end: .12em solid; transform: rotate(45deg); margin-inline-start: .6em; }
+  [data-plinth-frames] :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-frame-motion="change"] .pp-frame-controls button[aria-pressed="true"]::before { animation: pp-frame-mark 150ms ease-out; }
+    [data-frame-motion="intro"] .pp-frame-media img { animation: pp-frame-register 760ms cubic-bezier(.22, 1, .36, 1); }
+    [data-frame-motion="change"] figure { animation: pp-frame-select 240ms cubic-bezier(.22, 1, .36, 1); }
+  }
+  @keyframes pp-frame-mark { from { transform: scale(.65); } }
+  @keyframes pp-frame-register { from { opacity: .7; transform: scale(1.035) translateY(.5rem); } }
+  @keyframes pp-frame-select { from { opacity: .6; transform: translateX(.5rem); } }
+}

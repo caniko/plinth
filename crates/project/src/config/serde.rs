@@ -142,6 +142,7 @@ fn build_site(
     base: &Path,
 ) -> Result<ProjectSite, ConfigError> {
     let mut site = ProjectSite::new(config.site.title, config.site.description);
+    site.family = config.family;
     site.base_url = config.site.base_url;
     site.canonical_domain = config.site.canonical_domain;
     site.stylesheets = config.site.stylesheets;
@@ -349,6 +350,7 @@ fn build_section(
         SectionConfig::Hero {
             layout,
             artwork_src,
+            frames,
             secondary_cta_style,
             eyebrow,
             note,
@@ -368,6 +370,7 @@ fn build_section(
             );
             hero.layout = layout;
             hero.artwork_src = artwork_src;
+            hero.frames = frames;
             hero.secondary_cta_style = secondary_cta_style;
             hero.eyebrow = eyebrow;
             hero.note = note;

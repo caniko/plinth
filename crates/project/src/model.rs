@@ -29,6 +29,24 @@ use crate::bricks::trust_panel::TrustPanel;
 #[cfg(feature = "brick-workflow-steps")]
 use crate::bricks::workflow_steps::WorkflowSteps;
 
+/// A labeled destination shared by family directories and hero figures.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteLink {
+    pub label: String,
+    pub href: String,
+}
+
+/// Parent identity and ordered directory for a group of related sites.
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteFamily {
+    pub name: String,
+    pub href: String,
+    pub mark_src: Option<String>,
+    pub links: Vec<SiteLink>,
+}
+
 /// The complete configuration for a project landing site.
 ///
 /// `ProjectSite` holds all metadata, pages, assets, navigation, people, and
@@ -37,6 +55,8 @@ use crate::bricks::workflow_steps::WorkflowSteps;
 pub struct ProjectSite {
     /// Authoring inputs retained by the loader to protect them during output cleanup.
     pub source_paths: Vec<PathBuf>,
+    /// Optional parent brand and footer directory.
+    pub family: Option<SiteFamily>,
     /// Optional company presentation, including branding and ambient motion.
     #[cfg(feature = "brick-company")]
     pub company: Option<crate::company::CompanyProfile>,
@@ -345,6 +365,8 @@ impl ProjectSection {
     pub(crate) fn module_asset(&self) -> Option<(&'static str, &'static str)> {
         #[allow(unreachable_patterns)]
         match self {
+            #[cfg(feature = "brick-hero")]
+            Self::Hero(hero) if !hero.frames.is_empty() => Some(crate::bricks::hero::MODULE),
             #[cfg(feature = "brick-widget")]
             Self::Widget(_) => Some(crate::bricks::widget::MODULE),
             #[cfg(feature = "brick-nexus-highlights")]
@@ -368,6 +390,7 @@ impl ProjectSite {
 
     #[cfg(any(
         feature = "brick-company",
+        feature = "brick-hero",
         feature = "brick-widget",
         feature = "brick-nexus-highlights"
     ))]

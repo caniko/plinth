@@ -1,0 +1,85 @@
+[site]
+title = "Meridian"
+description = "A collection of geometric studies."
+canonical_domain = "meridian.example.org"
+footer_note = "Meridian · Study collection"
+
+[company]
+logo_src = "/mark.svg"
+[company.header]
+sticky = true
+mobile_breakpoint_px = 900
+cta_style = "outline"
+[company.motion]
+motif = "orbital_canvas"
+
+[family]
+name = "Meridian"
+href = "https://meridian.example.org/"
+links = [
+  { label = "Index", href = "https://meridian.example.org/index-of-works/" },
+  { label = "Folio", href = "https://folio.example.org/" },
+]
+
+[theme]
+mono_font_preset = "ibm-plex-mono"
+max_width = "1200px"
+[theme.hero_surface]
+background = "#102935"
+surface = "#102935"
+ink = "#f6f5ee"
+ink_soft = "#c2d7d1"
+line = "#48716e"
+accent = "#afe3ce"
+
+[[assets]]
+source = "mark.svg"
+target = "/mark.svg"
+[[assets]]
+source = "translate.svg"
+target = "/translate.svg"
+[[assets]]
+source = "rotate.svg"
+target = "/rotate.svg"
+
+[[nav]]
+label = "Index"
+href = "/index-of-works/"
+[[nav]]
+label = "Open Folio"
+href = "https://folio.example.org/"
+primary = true
+
+[[pages]]
+slug = "index"
+title = "Geometric studies"
+[[pages.sections]]
+type = "hero"
+layout = "editorial"
+eyebrow = "Meridian / Folio"
+title = "Drawing\nwith repetition."
+tagline = "Follow the path of a single ellipse through two geometric constructions."
+subtitle = ""
+ctas = [{label = "Browse the index", href = "/index-of-works/", primary = true}]
+[[pages.sections.frames]]
+label = "Translate"
+src = "/translate.svg"
+alt = "Overlapping ellipses along a straight line"
+caption = "Translation shifts each ellipse along the horizontal axis."
+action = { label = "Open translation drawing", href = "/translate.svg" }
+[[pages.sections.frames]]
+label = "Rotate"
+src = "/rotate.svg"
+alt = "Ellipses sharing a central point"
+caption = "Rotation draws a ring around a common centre."
+action = { label = "Open rotation drawing", href = "/rotate.svg" }
+
+[[pages]]
+slug = "index-of-works"
+title = "Index"
+[[pages.sections]]
+type = "hero"
+title = "Index of works"
+tagline = "Geometric constructions in Folio."
+subtitle = ""
+ctas = [{label = "Open Folio", href = "https://folio.example.org/"}]

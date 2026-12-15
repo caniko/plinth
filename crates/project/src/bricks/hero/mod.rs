@@ -6,7 +6,9 @@ pub mod render;
 
 use super::ProjectBrick;
 
-pub use model::{Cta, Hero, HeroLayout, SecondaryCtaStyle};
+pub use model::{Cta, Hero, HeroFrame, HeroLayout, SecondaryCtaStyle};
+
+pub(crate) const MODULE: (&str, &str) = ("assets/plinth-frames.mjs", include_str!("frames.mjs"));
 
 /// Brick that renders the page hero section.
 ///

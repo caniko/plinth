@@ -1,30 +1,5 @@
 (() => {
   const root = document.body;
-  const menu = root.querySelector(".company-menu");
-  const navigation = root.querySelector(".company-nav-links");
-  if (!menu || !navigation) return;
-  const wide = matchMedia(`(min-width: ${root.dataset.navBreakpoint}px)`);
-  let open = false;
-  function updateMenu() {
-    menu.hidden = wide.matches;
-    navigation.hidden = !wide.matches && !open;
-    menu.setAttribute("aria-expanded", String(!wide.matches && open));
-    menu.textContent = open ? "Close" : "Menu";
-  }
-  menu.addEventListener("click", () => { open = !open; updateMenu(); });
-  navigation.addEventListener("click", event => {
-    if (event.target.closest("a") && open) { open = false; updateMenu(); }
-  });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && open) { open = false; updateMenu(); menu.focus(); }
-  });
-  wide.addEventListener("change", () => { open = false; updateMenu(); });
-  updateMenu();
-  root.dataset.companyReady = "true";
-})();
-
-(() => {
-  const root = document.body;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const controls = document.querySelectorAll(".company-hero:not(.hero--editorial) .company-motion-toggle");
   let paused = false;
@@ -43,4 +18,5 @@
   reduced.addEventListener("change", updateMotion);
   document.addEventListener("visibilitychange", updateMotion);
   updateMotion();
+  root.dataset.companyReady = "true";
 })();

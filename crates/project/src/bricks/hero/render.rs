@@ -1,4 +1,4 @@
-use super::{Hero, HeroLayout, SecondaryCtaStyle};
+use super::{Hero, HeroFrame, HeroLayout, SecondaryCtaStyle};
 use crate::render::{escape_attr, escape_text, external_attrs, render_inline_text};
 
 /// Render a [`Hero`] into an HTML string.
@@ -88,7 +88,12 @@ pub fn render_hero(hero: &Hero, person: Option<&plinth_person::PersonReference>)
         "{eyebrow}{logo}<h1>{title}</h1><p class=\"tagline\">{}</p>{subtitle}{byline}<div class=\"hero-actions tartan-action-group\">{ctas}</div>{note}",
         render_inline_text(&hero.tagline),
     );
-    if editorial {
+    if !hero.frames.is_empty() {
+        let frames = render_frames(&hero.frames);
+        format!(
+            "<section class=\"hero{modifier} hero--frames\"><div class=\"pp-frames-inner\"><div class=\"hero-copy tartan-flow\">{copy}</div>{frames}</div></section>"
+        )
+    } else if editorial {
         let art = editorial_art(hero, "");
         format!(
             "<section class=\"hero{modifier}\">{art}<div class=\"pp-editorial-hero-inner\"><div class=\"hero-copy tartan-flow\">{copy}</div></div></section>"
@@ -98,6 +103,38 @@ pub fn render_hero(hero: &Hero, person: Option<&plinth_person::PersonReference>)
             "<section class=\"hero{modifier}\"><div class=\"hero-copy tartan-flow\">{copy}</div>{preview}</section>"
         )
     }
+}
+
+pub(crate) fn render_frames(frames: &[HeroFrame]) -> String {
+    use std::fmt::Write as _;
+
+    let mut html = String::from("<div data-plinth-frames>");
+    for (index, frame) in frames.iter().enumerate() {
+        let priority = if index == 0 {
+            "fetchpriority=\"high\""
+        } else {
+            "loading=\"lazy\""
+        };
+        let src = escape_attr(&frame.src);
+        let _ = write!(
+            html,
+            "<figure><a class=\"pp-frame-media\" href=\"{src}\"><img src=\"{src}\" alt=\"{}\" {priority}></a><figcaption><strong>{}</strong><p>{}</p>",
+            escape_attr(&frame.alt),
+            escape_text(&frame.label),
+            escape_text(&frame.caption),
+        );
+        if let Some(action) = &frame.action {
+            let _ = write!(
+                html,
+                "<a class=\"pp-frame-action\" href=\"{}\">{}</a>",
+                escape_attr(&action.href),
+                escape_text(&action.label),
+            );
+        }
+        html.push_str("</figcaption></figure>");
+    }
+    html.push_str("</div>");
+    html
 }
 
 pub(crate) fn title_lines(title: &str) -> String {

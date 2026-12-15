@@ -5,7 +5,7 @@ use super::TeamLayout;
 #[cfg(feature = "brick-hero")]
 use crate::bricks::hero::{
     HeroLayout, SecondaryCtaStyle,
-    render::{editorial_art, title_lines},
+    render::{editorial_art, render_frames, title_lines},
 };
 use crate::render::{escape_attr, escape_text, external_attrs};
 use crate::{Page, ProjectSection, ProjectSite};
@@ -107,25 +107,38 @@ pub(crate) fn navigation(site: &ProjectSite, page: &Page) -> String {
             escape_attr(src)
         )
     });
-    let links = site
-        .nav
-        .iter()
-        .filter(|link| !empty_anchor(site, page, &link.href))
-        .map(|link| {
+    let (bar, links) = if let Some(family) = &site.family {
+        (
+            " pp-family-bar",
+            crate::render::family::navigation(site, page, family, ""),
+        )
+    } else {
+        let links = site
+            .nav
+            .iter()
+            .filter(|link| !empty_anchor(site, page, &link.href))
+            .map(|link| {
+                format!(
+                    "<a href=\"{}\"{}>{}</a>",
+                    escape_attr(&link.href),
+                    if link.primary {
+                        " class=\"company-nav-primary\""
+                    } else {
+                        ""
+                    },
+                    escape_text(&link.label)
+                )
+            })
+            .collect::<String>();
+        (
+            "",
             format!(
-                "<a href=\"{}\"{}>{}</a>",
-                escape_attr(&link.href),
-                if link.primary {
-                    " class=\"company-nav-primary\""
-                } else {
-                    ""
-                },
-                escape_text(&link.label)
-            )
-        })
-        .collect::<String>();
+                "<button type=\"button\" class=\"company-menu\" aria-controls=\"company-navigation\" aria-expanded=\"false\" hidden>Menu</button><div class=\"company-nav-links\" id=\"company-navigation\">{links}</div>"
+            ),
+        )
+    };
     format!(
-        "<a class=\"company-skip\" href=\"#main-content\">Skip to content</a><header class=\"company-header{sticky}{translucent}{outline}\"><nav class=\"company-nav\" aria-label=\"Main navigation\"><a class=\"company-brand\" href=\"{}\">{logo}{}</a><button type=\"button\" class=\"company-menu\" aria-controls=\"company-navigation\" aria-expanded=\"false\" hidden>Menu</button><div class=\"company-nav-links\" id=\"company-navigation\">{links}</div></nav></header>",
+        "<a class=\"company-skip\" href=\"#main-content\">Skip to content</a><header class=\"company-header{sticky}{translucent}{outline}\"><nav class=\"company-nav{bar}\" aria-label=\"Main navigation\"><a class=\"company-brand\" href=\"{}\">{logo}{}</a>{links}</nav></header>",
         escape_attr(if site.base_url.is_empty() {
             "/"
         } else {
@@ -247,6 +260,13 @@ pub(crate) fn hero(site: &ProjectSite, page: &Page, hero: &crate::Hero) -> Strin
     let copy = format!(
         "<div class=\"company-hero-copy\">{eyebrow}<h1>{title}</h1><p class=\"company-tagline\">{tagline}</p>{subtitle}<div class=\"company-actions\">{ctas}</div>{note}</div>"
     );
+    if !hero.frames.is_empty() {
+        let frames = render_frames(&hero.frames);
+        let layout = if editorial { " hero--editorial" } else { "" };
+        return format!(
+            "<section class=\"company-hero{layout} hero--frames\" aria-label=\"Introduction\"><div class=\"pp-frames-inner\">{copy}{frames}</div></section>"
+        );
+    }
     let meta = format!("<div class=\"company-hero-meta\"><p>{location}</p>{control}</div>");
     if editorial {
         let canvas = if canvas {

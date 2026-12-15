@@ -79,6 +79,7 @@ impl Motion {
     #[cfg(feature = "brick-hero")]
     pub(crate) fn uses_canvas(&self, hero: &crate::Hero) -> bool {
         self.is_enabled()
+            && hero.frames.is_empty()
             && matches!(self.motif, MotionMotif::OrbitalCanvas)
             && matches!(hero.layout, crate::bricks::hero::HeroLayout::Editorial)
     }

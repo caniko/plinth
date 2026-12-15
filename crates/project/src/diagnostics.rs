@@ -93,12 +93,18 @@ pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
         }
     }
     validate_theme(site, &mut report);
+    if let Some(family) = &site.family {
+        validate_family(site, family, &mut report);
+    }
     for page in &site.pages {
         #[cfg(feature = "brick-feature-grid")]
         validate_feature_cards(site, page, &mut report);
         #[cfg(feature = "brick-hero")]
         for section in &page.sections {
             match section {
+                crate::ProjectSection::Hero(hero) if !hero.frames.is_empty() => {
+                    validate_frames(site, &page.slug, hero, &mut report);
+                }
                 crate::ProjectSection::Hero(hero)
                     if hero.artwork_src.as_deref().is_some_and(|src| {
                         !crate::bricks::interactive::safe_url(src, &["http", "https"], false)
@@ -146,13 +152,19 @@ pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
             }
         }
     }
-    #[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
+    #[cfg(any(
+        feature = "brick-hero",
+        feature = "brick-widget",
+        feature = "brick-nexus-highlights"
+    ))]
     {
         #[cfg(feature = "brick-company")]
         let is_company = site.company.is_some();
         #[cfg(not(feature = "brick-company"))]
         let is_company = false;
         if !is_company {
+            validate_section_outputs(site, &mut report);
+            #[cfg(any(feature = "brick-widget", feature = "brick-nexus-highlights"))]
             validate_project_sections(site, &mut report);
         }
     }
@@ -160,6 +172,114 @@ pub(crate) fn check_site(site: &ProjectSite) -> CheckedSite {
         report,
         #[cfg(feature = "brick-widget")]
         widgets,
+    }
+}
+
+fn local_asset(site: &ProjectSite, src: &str) -> bool {
+    src.starts_with('/')
+        && !src.contains(['?', '#'])
+        && crate::bricks::interactive::safe_url(src, &[], false)
+        && site.assets.iter().any(|asset| {
+            asset.target.trim_start_matches('/') == &src[1..] && asset.source.is_file()
+        })
+}
+
+fn valid_link(link: &crate::SiteLink) -> bool {
+    !link.label.trim().is_empty()
+        && crate::bricks::interactive::safe_url(&link.href, &["https"], false)
+}
+
+fn validate_family(site: &ProjectSite, family: &crate::SiteFamily, report: &mut DiagnosticReport) {
+    if family.name.trim().is_empty()
+        || !crate::bricks::interactive::safe_url(&family.href, &["https"], false)
+        || family.links.is_empty()
+    {
+        report.diagnostics.push(Diagnostic::error(
+            "family.links",
+            "Expected a family name, HTTPS or root-relative href and at least one link.",
+        ));
+    }
+    if let Some(src) = &family.mark_src
+        && !local_asset(site, src)
+    {
+        report.diagnostics.push(Diagnostic::error(
+            "family.mark_src",
+            format!("Expected a root-relative asset for family.mark_src: {src}"),
+        ));
+    }
+    let origin = crate::render::family::origin(site);
+    let mut destinations = std::collections::HashSet::new();
+    for (index, link) in family.links.iter().enumerate() {
+        if !valid_link(link)
+            || !destinations.insert(crate::render::family::destination(
+                origin.as_deref(),
+                &link.href,
+            ))
+        {
+            report.diagnostics.push(Diagnostic::error(
+                "family.links",
+                format!("family.links[{index}] requires a label and a unique HTTPS or root-relative href: {}", link.href),
+            ));
+        }
+    }
+}
+
+#[cfg(feature = "brick-hero")]
+fn validate_frames(
+    site: &ProjectSite,
+    slug: &str,
+    hero: &crate::Hero,
+    report: &mut DiagnosticReport,
+) {
+    let mut error = |message: String| {
+        report.diagnostics.push(Diagnostic::error(
+            "hero.frames",
+            format!("Hero on {slug}: {message}"),
+        ));
+    };
+    if hero.frames.len() < 2 {
+        error("frames requires at least two figures.".into());
+    }
+    if hero.artwork_src.is_some()
+        || hero.preview_src.is_some()
+        || hero.preview_mobile_src.is_some()
+        || hero.preview_still.is_some()
+        || !hero.preview_alt.is_empty()
+    {
+        error("frames cannot be combined with artwork_src or preview fields.".into());
+    }
+    let origin = crate::render::family::origin(site);
+    let mut labels = std::collections::HashSet::new();
+    let mut destinations = std::collections::HashSet::new();
+    for (index, frame) in hero.frames.iter().enumerate() {
+        let label = frame.label.trim();
+        if label.is_empty() || !labels.insert(label) {
+            error(format!(
+                "frames[{index}].label must be nonempty and unique."
+            ));
+        }
+        for (field, text) in [("alt", &frame.alt), ("caption", &frame.caption)] {
+            if text.trim().is_empty() {
+                error(format!("frames[{index}].{field} must not be blank."));
+            }
+        }
+        if !local_asset(site, &frame.src) {
+            error(format!(
+                "frames[{index}].src must reference a local asset: {}",
+                frame.src
+            ));
+        }
+        if let Some(action) = &frame.action
+            && (!valid_link(action)
+                || !destinations.insert(crate::render::family::destination(
+                    origin.as_deref(),
+                    &action.href,
+                )))
+        {
+            error(format!(
+                "frames[{index}].action requires a label and a unique HTTPS or root-relative href."
+            ));
+        }
     }
 }
 
@@ -431,8 +551,20 @@ fn validate_project_sections(site: &ProjectSite, report: &mut DiagnosticReport) 
             }
         }
     }
+}
+
+#[cfg(any(
+    feature = "brick-hero",
+    feature = "brick-widget",
+    feature = "brick-nexus-highlights"
+))]
+fn validate_section_outputs(site: &ProjectSite, report: &mut DiagnosticReport) {
+    let paths = site.section_output_paths();
+    if paths.is_empty() {
+        return;
+    }
     let pages: Vec<_> = site.pages.iter().map(|page| page.output_path()).collect();
-    for path in site.section_output_paths() {
+    for path in paths {
         for target in site
             .assets
             .iter()

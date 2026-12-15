@@ -25,7 +25,7 @@ pub use bricks::custom::CustomSection;
 #[cfg(feature = "brick-feature-grid")]
 pub use bricks::feature_grid::{Feature, FeatureAction, FeatureGrid};
 #[cfg(feature = "brick-hero")]
-pub use bricks::hero::{Cta, Hero};
+pub use bricks::hero::{Cta, Hero, HeroFrame};
 #[cfg(feature = "brick-install")]
 pub use bricks::install::{InstallRoute, InstallSection, Platform, render_install_fragment};
 #[cfg(feature = "brick-person-mention")]
@@ -45,7 +45,9 @@ pub use config::{
 pub use diagnostics::{Diagnostic, DiagnosticReport, Severity, assert_valid, validate_site};
 #[cfg(feature = "brick-install")]
 pub use diagnostics::{InstallRouteUxFinding, InstallUxReport, install_ux_report};
-pub use model::{Asset, NavLink, Page, ProjectSection, ProjectSite, ProjectTheme};
+pub use model::{
+    Asset, NavLink, Page, ProjectSection, ProjectSite, ProjectTheme, SiteFamily, SiteLink,
+};
 pub use plinth_person::{ExternalLink, LinkKind, PersonReference, ProjectReference};
 #[cfg(feature = "brick-hero")]
 pub use render::render_inline_text;

@@ -31,6 +31,7 @@ pub struct ProjectConfig {
     #[serde(default)]
     pub members: Vec<crate::company::Member>,
     pub site: SiteConfig,
+    pub family: Option<crate::SiteFamily>,
     #[serde(default)]
     pub theme: ThemeConfig,
     #[serde(default)]
@@ -300,6 +301,8 @@ pub enum SectionConfig {
         #[serde(default)]
         layout: crate::bricks::hero::HeroLayout,
         artwork_src: Option<String>,
+        #[serde(default)]
+        frames: Vec<crate::HeroFrame>,
         #[serde(default)]
         secondary_cta_style: crate::bricks::hero::SecondaryCtaStyle,
         #[serde(default)]

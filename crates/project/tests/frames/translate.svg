@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-320 -180 640 360" fill="none">
+  <rect x="-320" y="-180" width="640" height="360" fill="#102935"/>
+  <g stroke="#668f91">
+    <path d="M-296 0h592M0 -163v326" stroke-dasharray="3 5"/>
+    <path d="M-295 -142v-14h14M295 -142v-14h-14M-295 142v14h14M295 142v14h-14"/>
+    <path d="M-175 144h350M-175 -144h350" stroke-dasharray="1 19" stroke-width="8"/>
+  </g>
+  <g stroke="#afe3ce" stroke-width="1.2" transform="translate(-170 0)">
+    <g id="row">
+      <ellipse id="curve" rx="136" ry="60" transform="rotate(-62)"/>
+      <use href="#curve" x="20"/><use href="#curve" x="40"/><use href="#curve" x="60"/>
+      <use href="#curve" x="80"/><use href="#curve" x="100"/>
+    </g>
+    <use href="#row" x="120"/><use href="#row" x="240"/>
+    <use href="#curve" x="160" stroke="#ffb778" stroke-width="2.5"/>
+    <circle cx="160" r="5" fill="#ffb778" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-320 -180 640 360" fill="none">
+  <rect x="-320" y="-180" width="640" height="360" fill="#102935"/>
+  <g stroke="#668f91">
+    <path d="M-296 0h592M0 -163v326" stroke-dasharray="3 5"/>
+    <path d="M-295 -142v-14h14M295 -142v-14h-14M-295 142v14h14M295 142v14h-14"/>
+    <circle r="149" stroke-dasharray="1 4"/>
+  </g>
+  <g stroke="#afe3ce" stroke-width="1.2">
+    <g id="sector">
+      <ellipse id="curve" rx="136" ry="60"/>
+      <use href="#curve" transform="rotate(10)"/><use href="#curve" transform="rotate(20)"/>
+      <use href="#curve" transform="rotate(30)"/><use href="#curve" transform="rotate(40)"/>
+      <use href="#curve" transform="rotate(50)"/>
+    </g>
+    <use href="#sector" transform="rotate(60)"/><use href="#sector" transform="rotate(120)"/>
+    <use href="#curve" transform="rotate(-30)" stroke="#ffb778" stroke-width="2.5"/>
+  </g>
+  <circle r="5" fill="#ffb778"/>
+</svg>
