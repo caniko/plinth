@@ -7,12 +7,20 @@
     # or `nix flake update` could drift past the dioxus-cli version gate.
     nixpkgs.url = "github:NixOS/nixpkgs/c8f90650c15282fa8656a041bfbbd2403997a9a7";
 
-    flake-parts.url = "github:hercules-ci/flake-parts";
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
 
     # Multi-system consumers (nix-article, tzu, etc.) evaluate aarch64
     # outputs; nix-cache-pin's module only ships x86_64-linux binaries.
-    nix-cache-pin.url = "git+https://github.com/caniko/nix-cache-pin.git?ref=trunk";
-    nix-cache-pin.inputs.harbor-rs.follows = "harbor-rs";
+    nix-cache-pin = {
+      url = "github:caniko/nix-cache-pin/trunk";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.crane.follows = "crane";
+      inputs.harbor-rs.follows = "harbor-rs";
+    };
 
     crane.url = "github:ipetkov/crane";
 
@@ -21,24 +29,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-pklx = {
-      url = "git+https://github.com/caniko/nix-pklx.git";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.crane.follows = "crane";
-      inputs.rust-overlay.follows = "rust-overlay";
-      # The historical documentation dependency pins an SSH fetch. Keep its
-      # exact revision while making the complete archive usable on hosted CI.
-      inputs.plinth.inputs.nix-pklx.inputs.rs-harbor = {
-        url = "git+https://github.com/caniko/harbor-rs.git?ref=trunk&rev=05cc4f162b55fa904b687db1821e2463fa813e50";
-        inputs.nixpkgs.follows = "nix-pklx/plinth/nix-pklx/nixpkgs";
-        inputs.crane.follows = "nix-pklx/plinth/nix-pklx/crane";
-        inputs.rust-overlay.follows = "nix-pklx/plinth/nix-pklx/rust-overlay";
-      };
-    };
-
     harbor-rs = {
-      url = "git+https://github.com/caniko/harbor-rs.git?ref=trunk&rev=29073b5141de6244f1d41f567827d87948be91fa";
+      url = "github:caniko/harbor-rs/a65fc1b30ae9cd9bce0eab45d9fcb1f0c4cc2d2a";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.flake-parts.follows = "flake-parts";
       inputs.crane.follows = "crane";
       inputs.rust-overlay.follows = "rust-overlay";
     };
@@ -126,64 +120,11 @@
     # fallbacks (nixpkgs sccache/pkl) so consumers can still evaluate it.
     systems = ["x86_64-linux" "aarch64-linux" "aarch64-darwin"];
   in
-    inputs.flake-parts.lib.mkFlake {inherit inputs;} {
-      inherit systems;
-
-      imports = [inputs.nix-cache-pin.flakeModules.default];
-
-      # Dioxus CLI version cordon: plinth asserts at eval time that
-      # pkgs.dioxus-cli matches the dioxus version in Cargo.lock. Pin the
-      # nixpkgs input to the newest revision whose dioxus-cli matches this
-      # workspace's Cargo.lock, so the assert passes by construction.
-      # Run `nix run .#cache-pin-update` after bumping dioxus.
-      cache-pin.nixpkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
-      cache-pin.pins.dioxus = {
-        packages = ["dioxus-cli"];
-        inputName = "nixpkgs";
-        attrPrefix = "pkgs";
-        pythonPackages = null;
-        versionConstraints."dioxus-cli" = {
-          target = "= ${dioxusVersion}";
-        };
-      };
-
-      # Transpose perSystem.lib into the flake's lib.<system> output, which
-      # downstream consumers (nix-article, tzu, nix-provenance, ...) use
-      # via `plinth.lib.${system}.mkProjectSite` and `.mkDeployPagesApp`.
-      transposition.lib = {
-        adHoc = true;
-      };
-
-      flake = {
-        # NixOS module for declarative deployment
-        nixosModules.default = import ./modules/plinth.nix;
-        nixosModules.plinth = import ./modules/plinth.nix;
-        nixosModules.site-checks = import ./modules/site-checks-nixos.nix;
-
-        homeModules.site-checks = import ./modules/site-checks-home.nix;
-
-        # Overlay for downstream users to access pre-built packages
-        # For custom builds, import the flake and use buildPlinth directly
-        overlays.default = final: _prev: {
-          inherit
-            (inputs.self.packages.${final.stdenv.hostPlatform.system})
-            plinth
-            plinth-csr
-            plinth-cli
-            plinth-person
-            plinth-project
-            plinth-progress
-            plinth-company
-            pcomfy
-            plinth-dev
-            plinth-minimal
-            ;
-          plinth-dioxus-helper = inputs.self.packages.${final.stdenv.hostPlatform.system}.plinth-dioxus-helper;
-        };
-        crossPackages."x86_64-linux"."aarch64-linux".plinth = inputs.self.packages."x86_64-linux"."plinth-aarch64-linux";
-      };
-
-      perSystem = {system, ...}: let
+    inputs.flake-parts.lib.mkFlake {inherit inputs;} (_: let
+      mkPerSystem = {
+        system,
+        extraInputs ? {},
+      }: let
         pkgs = import nixpkgs {
           inherit system;
           overlays = [(import inputs.rust-overlay)];
@@ -264,8 +205,8 @@
         # nixpkgs pkl so the flake can still evaluate (same pattern as the
         # harbor-rs sccache above).
         pklx =
-          if builtins.hasAttr system inputs.nix-pklx.packages
-          then inputs.nix-pklx.packages.${system}.pklx
+          if builtins.hasAttr system (extraInputs.nix-pklx.packages or {})
+          then extraInputs.nix-pklx.packages.${system}.pklx
           else pkgs.pkl;
         postgresqlWithPgvector = pkgs.buildPackages.postgresql_17.withPackages (ps: [ps.pgvector]);
 
@@ -1562,5 +1503,89 @@
             '';
           };
         };
-    };
+    in {
+      inherit systems;
+
+      imports = [
+        inputs.flake-parts.flakeModules.partitions
+        inputs.nix-cache-pin.flakeModules.default
+      ];
+
+      # Dioxus CLI version cordon: plinth asserts at eval time that
+      # pkgs.dioxus-cli matches the dioxus version in Cargo.lock. Pin the
+      # nixpkgs input to the newest revision whose dioxus-cli matches this
+      # workspace's Cargo.lock, so the assert passes by construction.
+      # Run `nix run .#cache-pin-update` after bumping dioxus.
+      cache-pin.nixpkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
+      cache-pin.pins.dioxus = {
+        packages = ["dioxus-cli"];
+        inputName = "nixpkgs";
+        attrPrefix = "pkgs";
+        pythonPackages = null;
+        versionConstraints."dioxus-cli" = {
+          target = "= ${dioxusVersion}";
+        };
+      };
+
+      # Transpose perSystem.lib into the flake's lib.<system> output, which
+      # downstream consumers (nix-article, tzu, nix-provenance, ...) use
+      # via `plinth.lib.${system}.mkProjectSite` and `.mkDeployPagesApp`.
+      transposition.lib = {
+        adHoc = true;
+      };
+
+      flake = {
+        # NixOS module for declarative deployment
+        nixosModules.default = import ./modules/plinth.nix;
+        nixosModules.plinth = import ./modules/plinth.nix;
+        nixosModules.site-checks = import ./modules/site-checks-nixos.nix;
+
+        homeModules.site-checks = import ./modules/site-checks-home.nix;
+
+        # Overlay for downstream users to access pre-built packages
+        # For custom builds, import the flake and use buildPlinth directly
+        overlays.default = final: _prev: {
+          inherit
+            (inputs.self.packages.${final.stdenv.hostPlatform.system})
+            plinth
+            plinth-csr
+            plinth-cli
+            plinth-person
+            plinth-project
+            plinth-progress
+            plinth-company
+            pcomfy
+            plinth-dev
+            plinth-minimal
+            ;
+          plinth-dioxus-helper = inputs.self.packages.${final.stdenv.hostPlatform.system}.plinth-dioxus-helper;
+        };
+        crossPackages."x86_64-linux"."aarch64-linux".plinth = inputs.self.packages."x86_64-linux"."plinth-aarch64-linux";
+      };
+
+      partitions.dev = {
+        extraInputsFlake = ./dev;
+        module = {inputs, ...}: {
+          perSystem = {system, ...}: let
+            ps = mkPerSystem {
+              inherit system;
+              extraInputs = inputs;
+            };
+          in {
+            inherit (ps) checks formatter devShells;
+          };
+        };
+      };
+      partitionedAttrs = {
+        checks = "dev";
+        devShells = "dev";
+        formatter = "dev";
+      };
+
+      perSystem = {system, ...}: let
+        ps = mkPerSystem {inherit system;};
+      in {
+        inherit (ps) lib packages apps;
+      };
+    });
 }
