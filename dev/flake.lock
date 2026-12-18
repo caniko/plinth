@@ -821,11 +821,11 @@
         "rust-overlay": "rust-overlay_3"
       },
       "locked": {
-        "lastModified": 1796556141,
-        "narHash": "sha256-fm6c965L5JJ/jWejmOraRFoQaeOUWrlisHqy8R2wnN0=",
+        "lastModified": 1789829191,
+        "narHash": "sha256-0a5dYeKKlnGEUvH6zAiZN57Wo1MDf/hM16u424nYgPA=",
         "owner": "caniko",
         "repo": "nix-pklx",
-        "rev": "4de7ca47b1e0b53d446024b4d1682a131454d320",
+        "rev": "d464d2b115b59dc5494ddb0cf8c1b596bacd1b0e",
         "type": "github"
       },
       "original": {
